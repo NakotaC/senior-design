@@ -1,0 +1,81 @@
+# General Build Artifacts
+*.o
+*.obj
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+*.lss
+*.sym
+*.d
+*.su
+*.axf
+
+#############################################
+# Cymba (STM32) - Main robot controller
+#############################################
+# STM32CubeIDE
+Cymba/.metadata/
+Cymba/.settings/
+Cymba/Debug/
+Cymba/Release/
+Cymba/.cproject
+Cymba/.project
+Cymba/.mxproject
+
+# CMake build files
+Cymba/build/
+Cymba/CMakeFiles/
+Cymba/CMakeCache.txt
+Cymba/cmake_install.cmake
+Cymba/Makefile
+Cymba/compile_commands.json
+
+#############################################
+# Tiva (TM4C) - Sensor board
+#############################################
+# Code Composer Studio
+Tiva/.metadata/
+Tiva/.config/
+Tiva/.launches/
+Tiva/Debug/
+Tiva/Release/
+Tiva/.ccsproject
+Tiva/.cproject
+Tiva/.project
+Tiva/.settings/
+Tiva/targetConfigs/
+
+# Keil for Tiva
+Tiva/*.uvguix.*
+Tiva/*.uvoptx
+Tiva/*.bak
+Tiva/JLinkLog.txt
+
+# Build outputs for demo projects
+Demos/**/build/
+Demos/**/bin/
+Demos/**/Debug/
+Demos/**/Release/
+Demos/**/output/
+
+# STM32CubeIDE in demos
+Demos/**/.metadata/
+Demos/**/.settings/
+Demos/**/.cproject
+Demos/**/.project
+Demos/**/.mxproject
+
+# CMake in demos
+Demos/**/CMakeFiles/
+Demos/**/CMakeCache.txt
+Demos/**/cmake_install.cmake
+Demos/**/Makefile
+Demos/**/compile_commands.json
+
+# Code Composer Studio in demos
+Demos/**/.config/
+Demos/**/.launches/
+Demos/**/.ccsproject
+Demos/**/targetConfigs/
