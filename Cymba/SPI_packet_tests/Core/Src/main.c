@@ -53,9 +53,14 @@ TIM_HandleTypeDef htim6;
 UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
-volatile bool g_slave_data_ready = false; // Global flag set by ISR
-volatile uint8_t spi_tx_byte = 0xAA;      // Buffer for sending
-volatile uint8_t spi_rx_byte = 0;         // Buffer for receiving
+volatile bool g_opcode_received = false; // Global flag set by ISR
+volatile uint8_t spi_tx[16];      // Buffer for sending
+volatile uint8_t spi_rx[16];         // Buffer for receiving
+volatile uint8_t opcode = 0xFF;
+volatile uint8_t bump_left = 0x01;
+volatile uint8_t bump_right = 0x00;
+volatile uint8_t cliff_left = 0x00;
+volatile uint8_t cliff_right = 0x01;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -135,12 +140,11 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-   printf("--- Nucleo SPI Slave Test with Tiva ---\r\n");
-     printf("Waiting for Tiva to send data...\r\n");
+   printf("--- Nucleo SPI Packet Test with Tiva ---\r\n");
+     printf("Waiting for Tiva to send opcode...\r\n");
 
      // Prepare interrupt
-     spi_tx_byte = 0xAA;
-     HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx_byte, (uint8_t*)&spi_rx_byte, 1);
+     HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx, (uint8_t*)&spi_rx, 1);
 
      while (1)
      {
@@ -148,12 +152,13 @@ int main(void)
 
      /* USER CODE BEGIN 3 */
        // ONLY print when the Interrupt tells us data arrived
-       if (g_slave_data_ready) {
+       if (g_opcode_received) {
 
-           g_slave_data_ready = false; // Reset the flag
+    	   g_opcode_received = false; // Reset the flag
+
 
            // Print received Data
-           printf("Tiva sent: %c (0x%02X)\r\n", spi_rx_byte, spi_rx_byte);
+           printf("Tiva sent: %c (0x%02X)\r\n", spi_rx[0], spi_rx[0]);
        }
      }
    /* USER CODE END 3 */
@@ -531,14 +536,31 @@ static void MX_GPIO_Init(void)
 /* USER CODE BEGIN 4 */
 void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi) {
     if (hspi->Instance == SPI2) {
-        // Prepare the echo for the next transaction
-        spi_tx_byte = spi_rx_byte;
-
-        // Set flag
-        g_slave_data_ready = true;
-
-        // Re-arm the interrupt
-        HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx_byte, (uint8_t*)&spi_rx_byte, 1);
+    	opcode = spi_rx[0];
+    	switch(opcode){
+    	//all data
+    	case 0:
+            // Set flag
+            g_opcode_received = true;
+    		spi_tx[0] = bump_left;
+    		spi_tx[1] = bump_right;
+    		spi_tx[2] = cliff_left;
+    		spi_tx[3] = cliff_right;
+    		HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx, (uint8_t*)&spi_rx, 4);
+    		break;
+    		//bump sensors
+    	case 1:
+            // Set flag
+            g_opcode_received = true;
+    		spi_tx[0] = bump_left;
+    		spi_tx[1] = bump_right;
+    		HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx, (uint8_t*)&spi_rx, 2);
+    	    break;
+    	default:
+    		// Re-arm the interrupt
+    		HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx, (uint8_t*)&spi_rx, 1);
+    	    break;
+    	}
     }
 }
 /* USER CODE END 4 */

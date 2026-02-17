@@ -17,14 +17,24 @@ int main(void) {
     spi_master_init();
     uart_init();
 
+    //Enable UART0
+    ConfigureUART0();
+
     // Ensure CS starts deselected (High)
     spi_cs_deselect();
 
-    uart_sendStr("\n\r=== Tiva -> Nucleo Echo Test ===\n\r");
+    UARTprintf("\n\r=== Tiva -> Nucleo Echo Test ===\n\r");
 
-    uint8_t tx_char = 'A';
+    uint8_t opcode = 0;
+    uint8_t rx_uart = 0;
     uint8_t rx_echo = 0;
-    char debug_buf[50];
+    char debug_buf[100];
+
+    uint8_t bump_left = 0;
+    uint8_t bump_right = 0;
+
+    uint8_t cliff_left = 0;
+    uint8_t cliff_right = 0;
 
     //
     // Enable the GPIO port that is used for the on-board LED.
@@ -44,31 +54,49 @@ int main(void) {
     //
     GPIOPinTypeGPIOOutput(GPIO_PORTF_BASE, GPIO_PIN_3);
 
-    //Enable UART0
-    ConfigureUART0();
+
 
     while(1) {
+        //Get command from Term
+        rx_uart = UARTgetc();
+        opcode = rx_uart - '0';
         // send
         spi_cs_select();       // pull select low
-        spi_transfer(tx_char); // Send 'A'
+        spi_transfer(opcode); // Send opcode
         spi_cs_deselect();     // pull select high
         GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_3, GPIO_PIN_3);
         // wait for nucleo
         simple_delay(2000);
 
-        //Read echo
-        spi_cs_select();       // select low
-        rx_echo = spi_transfer(0x00); // give data
-        spi_cs_deselect();     // select high
+        //Read data
+        switch (opcode) {
+            //All data
+        case 0:
+         spi_cs_select();       // select low
+            bump_left = spi_transfer(0xFF);
+            bump_right = spi_transfer(0xFF);
+            cliff_left = spi_transfer(0xFF);
+            cliff_right = spi_transfer(0xFF);
+             spi_cs_deselect();     // select high
+            sprintf(debug_buf, "Sent: all_sensors | Recv: bump_left %d, bump_right %d\n\rcliff_left %d, cliff_right %d\n\r", bump_left, bump_right, cliff_left, cliff_right);
+        break;
+        //bump
+        case 1:
+            spi_cs_select();       // select low
+            bump_left = spi_transfer(0xFF);
+            bump_right = spi_transfer(0xFF);
+            spi_cs_deselect();     // select high
 
-        // Verify
-        sprintf(debug_buf, "Sent: %c | Recv: %c\n\r", tx_char, rx_echo);
-        //uart_sendStr(debug_buf);
+        sprintf(debug_buf, "Sent: bump | Recv: left %d, right %d\n\r", bump_left, bump_right);
+        break;
+        default:
+        break;
+        }
+
+;
         UARTprintf("%s", debug_buf);
 
-        // Cycle character
-        tx_char++;
-        if (tx_char > 'Z') tx_char = 'A';
+
         GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_3, 0x0);
         simple_delay(500000);
     }
