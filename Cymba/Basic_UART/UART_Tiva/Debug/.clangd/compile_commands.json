@@ -1,0 +1,17 @@
+[
+   {
+      "directory" : "C:/Users/avag0/workspace_ccstheia/uart_echo/Debug",
+      "command"   : "clang++ -I\"C:/Users/avag0/workspace_ccstheia/uart_echo\" -I\"C:/ti/TivaWare_C_Series-2.2.0.295\" -I\"C:/ti/CGT18.12.2/include\" -Dccs=\"ccs\" -DPART_TM4C123GH6PM -DTARGET_IS_TM4C123_RB1 -xc",
+      "file"      : "C:/Users/avag0/workspace_ccstheia/uart_echo/startup_ccs.c"
+   },
+   {
+      "directory" : "C:/Users/avag0/workspace_ccstheia/uart_echo/Debug",
+      "command"   : "clang++ -I\"C:/Users/avag0/workspace_ccstheia/uart_echo\" -I\"C:/ti/TivaWare_C_Series-2.2.0.295\" -I\"C:/ti/CGT18.12.2/include\" -Dccs=\"ccs\" -DPART_TM4C123GH6PM -DTARGET_IS_TM4C123_RB1 -xc",
+      "file"      : "C:/Users/avag0/workspace_ccstheia/uart_echo/uart_echo.c"
+   },
+   {
+      "directory" : "C:/Users/avag0/workspace_ccstheia/uart_echo/Debug",
+      "command"   : "clang++ -I\"C:/Users/avag0/workspace_ccstheia/uart_echo\" -I\"C:/ti/TivaWare_C_Series-2.2.0.295\" -I\"C:/ti/CGT18.12.2/include\" -Dccs=\"ccs\" -DPART_TM4C123GH6PM -DTARGET_IS_TM4C123_RB1 -xc",
+      "file"      : "C:/Users/avag0/workspace_ccstheia/uart_echo/uartstdio.c"
+   }
+]
