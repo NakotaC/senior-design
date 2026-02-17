@@ -100,7 +100,7 @@ void spi_master_init(void) {
     // Set Clock Prescale
     // System Clock (16MHz) / 4 = 4 MHz
     SSI0_CC_R = 0;
-    SSI0_CPSR_R = 2;
+    SSI0_CPSR_R = 4;
 
     //Mode 0 (SPO=0, SPH=0), 8-bit data
     SSI0_CR0_R = (0 << 8) | SSI_CR0_FRF_MOTO | SSI_CR0_DSS_8;

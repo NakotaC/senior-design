@@ -44,6 +44,9 @@ int main(void) {
     //
     GPIOPinTypeGPIOOutput(GPIO_PORTF_BASE, GPIO_PIN_3);
 
+     //Enable UART0
+    ConfigureUART0();
+
     while(1) {
         // send
         spi_cs_select();       // pull select low
@@ -54,13 +57,14 @@ int main(void) {
         simple_delay(2000);
 
         // Read echo
-        // spi_cs_select();       // select low
-        // rx_echo = spi_transfer(0x00); // give data
-        // spi_cs_deselect();     // select high
+        spi_cs_select();       // select low
+        rx_echo = spi_transfer(0x00); // give data
+        spi_cs_deselect();     // select high
 
-        // // Verify
-        // sprintf(debug_buf, "Sent: %c | Recv: %c\n\r", tx_char, rx_echo);
-        // uart_sendStr(debug_buf);
+        // Verify
+        sprintf(debug_buf, "Sent: %c | Recv: %c\n\r", tx_char, rx_echo);
+        uart_sendStr(debug_buf);
+        UARTprintf("%s", debug_buf);
 
         // Cycle character
         tx_char++;
