@@ -53,11 +53,11 @@ TIM_HandleTypeDef htim6;
 UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
-volatile bool g_opcode_received = false; // Global flag set by ISR
+volatile bool g_opcode_received = false; // Global flag set by SPI ISR
 volatile uint8_t spi_tx[16];      // Buffer for sending
 volatile uint8_t spi_rx[16];         // Buffer for receiving
 volatile uint8_t opcode = 0xFF;
-volatile uint8_t bump_left = 0x01;
+volatile uint8_t bump_left = 0x00; //Global flag for left bump sensor
 volatile uint8_t bump_right = 0x00;
 volatile uint8_t cliff_left = 0x00;
 volatile uint8_t cliff_right = 0x01;
@@ -148,9 +148,9 @@ int main(void)
 
      while (1)
      {
-     /* USER CODE END WHILE */
+    /* USER CODE END WHILE */
 
-     /* USER CODE BEGIN 3 */
+    /* USER CODE BEGIN 3 */
        // ONLY print when the Interrupt tells us data arrived
        if (g_opcode_received) {
 
@@ -161,7 +161,7 @@ int main(void)
            printf("Tiva sent: %c (0x%02X)\r\n", spi_rx[0], spi_rx[0]);
        }
      }
-   /* USER CODE END 3 */
+  /* USER CODE END 3 */
 }
 
 /**
@@ -528,6 +528,16 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(TIVA_INT_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : bump_left_Pin */
+  GPIO_InitStruct.Pin = bump_left_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(bump_left_GPIO_Port, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
@@ -561,6 +571,16 @@ void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi) {
     		HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t*)&spi_tx, (uint8_t*)&spi_rx, 1);
     	    break;
     	}
+    	bump_left = 0x00;
+    }
+}
+
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+
+    if (GPIO_Pin == bump_left_Pin) {
+        bump_left = 0x01;
+
     }
 }
 /* USER CODE END 4 */

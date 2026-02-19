@@ -1,5 +1,7 @@
 /* main.c */
 #include <stdint.h>
+#include <time.h>
+#include "Timer.h"
 #include <stdio.h>
 #include "spi.h"
 #include "uart.h"
@@ -16,6 +18,7 @@ void simple_delay(uint32_t count) {
 int main(void) {
     spi_master_init();
     uart_init();
+    timer_init();
 
     //Enable UART0
     ConfigureUART0();
@@ -28,13 +31,15 @@ int main(void) {
     uint8_t opcode = 0;
     uint8_t rx_uart = 0;
     uint8_t rx_echo = 0;
-    char debug_buf[100];
+    char debug_buf[150];
 
     uint8_t bump_left = 0;
     uint8_t bump_right = 0;
 
     uint8_t cliff_left = 0;
     uint8_t cliff_right = 0;
+
+    uint32_t start_time, end_time, delta_time  = 0;
 
     //
     // Enable the GPIO port that is used for the on-board LED.
@@ -61,12 +66,14 @@ int main(void) {
         rx_uart = UARTgetc();
         opcode = rx_uart - '0';
         // send
+        
+        start_time = timer_getMicros();
         spi_cs_select();       // pull select low
         spi_transfer(opcode); // Send opcode
         spi_cs_deselect();     // pull select high
         GPIOPinWrite(GPIO_PORTF_BASE, GPIO_PIN_3, GPIO_PIN_3);
         // wait for nucleo
-        simple_delay(2000);
+        simple_delay(500);
 
         //Read data
         switch (opcode) {
@@ -78,7 +85,14 @@ int main(void) {
             cliff_left = spi_transfer(0xFF);
             cliff_right = spi_transfer(0xFF);
              spi_cs_deselect();     // select high
-            sprintf(debug_buf, "Sent: all_sensors | Recv: bump_left %d, bump_right %d\n\rcliff_left %d, cliff_right %d\n\r", bump_left, bump_right, cliff_left, cliff_right);
+              end_time = timer_getMicros();
+              if (end_time < start_time) {
+                delta_time = (65535 - start_time) + end_time;
+                } else {
+                delta_time = end_time - start_time;
+                }
+                timer_stop();
+           sprintf(debug_buf, "Sent: all_sensors | Recv: bump_left %d, bump_right %d\n\r     cliff_left %d, cliff_right %d in %d MicroSeconds\n\r\n\r\0", bump_left, bump_right, cliff_left, cliff_right, delta_time);
         break;
         //bump
         case 1:
@@ -86,14 +100,15 @@ int main(void) {
             bump_left = spi_transfer(0xFF);
             bump_right = spi_transfer(0xFF);
             spi_cs_deselect();     // select high
-
-        sprintf(debug_buf, "Sent: bump | Recv: left %d, right %d\n\r", bump_left, bump_right);
+            timer_stop();
+        sprintf(debug_buf, "Sent: bump | Recv: left %d, right %d\n\r\n\r\0", bump_left, bump_right);
         break;
+
         default:
         break;
         }
 
-;
+
         UARTprintf("%s", debug_buf);
 
 

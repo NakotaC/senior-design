@@ -7,5 +7,6 @@
 ../Core/Src/main.c:406:13:MX_TIM6_Init	3
 ../Core/Src/main.c:444:13:MX_USART1_UART_Init	5
 ../Core/Src/main.c:492:13:MX_GPIO_Init	1
-../Core/Src/main.c:537:6:HAL_SPI_TxRxCpltCallback	4
-../Core/Src/main.c:572:6:Error_Handler	1
+../Core/Src/main.c:547:6:HAL_SPI_TxRxCpltCallback	4
+../Core/Src/main.c:578:6:HAL_GPIO_EXTI_Callback	2
+../Core/Src/main.c:592:6:Error_Handler	1

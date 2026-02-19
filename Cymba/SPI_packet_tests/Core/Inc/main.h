@@ -78,6 +78,10 @@ void Error_Handler(void);
 #define EN_GPIO_Port GPIOB
 #define TIVA_INT_Pin GPIO_PIN_6
 #define TIVA_INT_GPIO_Port GPIOC
+#define TIVA_INT_EXTI_IRQn EXTI9_5_IRQn
+#define bump_left_Pin GPIO_PIN_8
+#define bump_left_GPIO_Port GPIOC
+#define bump_left_EXTI_IRQn EXTI9_5_IRQn
 #define T_SWDIO_Pin GPIO_PIN_13
 #define T_SWDIO_GPIO_Port GPIOA
 #define T_SWCLK_Pin GPIO_PIN_14
