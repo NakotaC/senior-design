@@ -4,8 +4,6 @@
 
 SHELL = cmd.exe
 
-CG_TOOL_ROOT := C:/ti/CGT18.12.2
-
 GEN_OPTS__FLAG := 
 GEN_CMDS__FLAG := 
 
@@ -15,7 +13,7 @@ ORDERED_OBJS += \
 "./uartstdio.obj" \
 "../uart_echo_ccs.cmd" \
 $(GEN_CMDS__FLAG) \
--l"C:/ti/TivaWare_C_Series-2.2.0.295/driverlib/ccs/Debug/driverlib.lib" \
+-l"/driverlib/ccs/Debug/driverlib.lib" \
 -llibc.a \
 
 -include ../makefile.init
@@ -66,9 +64,6 @@ endif
 ifneq ($(strip $(S64_DEPS)),)
 -include $(S64_DEPS)
 endif
-ifneq ($(strip $(INO_DEPS)),)
--include $(INO_DEPS)
-endif
 ifneq ($(strip $(CLA_DEPS)),)
 -include $(CLA_DEPS)
 endif
@@ -83,9 +78,6 @@ ifneq ($(strip $(C62_DEPS)),)
 endif
 ifneq ($(strip $(C67_DEPS)),)
 -include $(C67_DEPS)
-endif
-ifneq ($(strip $(PDE_DEPS)),)
--include $(PDE_DEPS)
 endif
 ifneq ($(strip $(K_DEPS)),)
 -include $(K_DEPS)
@@ -137,7 +129,7 @@ all: $(OBJS) $(CMD_SRCS) $(GEN_CMDS)
 uart_echo.out: $(OBJS) $(CMD_SRCS) $(GEN_CMDS)
 	@echo 'Building target: "$@"'
 	@echo 'Invoking: ARM Linker'
-	"C:/ti/CGT18.12.2/bin/armcl" -mv7M4 --code_state=16 --float_support=FPv4SPD16 -me -O2 --define=ccs="ccs" --define=PART_TM4C123GH6PM --define=TARGET_IS_TM4C123_RB1 -g --gcc --diag_warning=225 --diag_wrap=off --display_error_number --gen_func_subsections=on --abi=eabi --ual -z -m"uart_echo_ccs.map" --heap_size=0 --stack_size=256 -i"C:/ti/CGT18.12.2/lib" -i"C:/ti/CGT18.12.2/include" --reread_libs --diag_wrap=off --display_error_number --warn_sections --xml_link_info="uart_echo_linkInfo.xml" --rom_model -o "uart_echo.out" $(ORDERED_OBJS)
+	"" -z -m"uart_echo_ccs.map" --heap_size=0 --stack_size=256 -i"/lib" -i"/include" --reread_libs --diag_wrap=off --display_error_number --warn_sections --xml_link_info="uart_echo_linkInfo.xml" --rom_model -o "uart_echo.out" $(ORDERED_OBJS)
 	@echo 'Finished building target: "$@"'
 	@echo ' '
 	@$(MAKE) --no-print-directory post-build
@@ -151,7 +143,7 @@ clean:
 	-@echo ' '
 
 post-build:
-	-"C:/ti/ccs2031/ccs//utils/tiobj2bin/tiobj2bin" "uart_echo.out" "uart_echo.bin" "C:/ti/CGT18.12.2/bin/armofd" "C:/ti/CGT18.12.2/bin/armhex" "C:/ti/ccs2031/ccs//utils/tiobj2bin/mkhex4bin"
+	-"C:/ti/ccs2041/ccs//utils/tiobj2bin/tiobj2bin" "uart_echo.out" "uart_echo.bin" "/bin/armofd" "/bin/armhex" "C:/ti/ccs2041/ccs//utils/tiobj2bin/mkhex4bin"
 	-@echo ' '
 
 .PHONY: all clean dependents
