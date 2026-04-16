@@ -15,9 +15,38 @@
 
 #include "open_interface.h"
 
+#define ALL_SENSORS (uint8_t) 100
+
+volatile bool g_spi_data_ready = false;
+volatile uint8_t g_spi_rx_byte = 0;
+uint8_t hazardDetected;
+
+void oi_init(){
+    spi_master_init();
+    oi_STM_Interrupt_EN();
 
 
-void oi_STM_INT_EN(void){
+    // Ensure CS starts deselected (High)
+    spi_cs_deselect();
+}
+
+void oi_update(void){
+        spi_cs_select();       // pull select low
+        spi_transfer(ALL_SENSORS); // Send opcode for all sensors
+        spi_cs_deselect();     // pull select high
+
+        simple_delay(500);
+        spi_cs_select();       // select low
+
+        //TODO: Properly configure all sensor data handling
+        bump_left = spi_transfer(0xFF);
+        bump_right = spi_transfer(0xFF);
+        cliff_left = spi_transfer(0xFF);
+        cliff_right = spi_transfer(0xFF);
+        spi_cs_deselect();     // select high
+}
+
+void oi_STM_Interrupt_EN(void){
 SYSCTL_RCGCGPIO_R |= BIT2;                  // enable clock to GPIO Port C
 while ((SYSCTL_PRGPIO_R & BIT2) == 0) {};
 GPIO_PORTC_DEN_R    |= BIT7;                // digital enable PC7
@@ -47,4 +76,74 @@ void GPIOC_Handler(void) {
         GPIO_PORTC_ICR_R |= BIT7;        // clear the interrupt flag
        
     }
+}
+
+void spi_master_init(void) {
+    // 1. Enable Clocks
+    SYSCTL_RCGCGPIO_R |= SYSCTL_RCGCGPIO_R0; // Enable clock to GPIOA
+    SYSCTL_RCGCSSI_R  |= SYSCTL_RCGCSSI_R0;  // Enable clock to SSI0
+
+    // Wait for the clocks to be ready
+    while ((SYSCTL_PRGPIO_R & SYSCTL_PRGPIO_R0) == 0) {};
+    while ((SYSCTL_PRSSI_R  & SYSCTL_PRSSI_R0)  == 0) {};
+
+    // 2. Configure GPIO Pins (CHANGED for Manual CS)
+    // PA2 (CLK), PA4 (RX), PA5 (TX) use afsel
+    GPIO_PORTA_AFSEL_R |= (1 << 5) | (1 << 4) | (1 << 2);
+    GPIO_PORTA_DEN_R   |= (1 << 5) | (1 << 4) | (1 << 2);
+
+    // Configure PCTL for PA2, PA4, PA5 (SSI0)
+    // Clear the nibbles for pins 2,4,5 and set them to 2
+    GPIO_PORTA_PCTL_R  &= ~0x00FF0F00;
+    GPIO_PORTA_PCTL_R  |=  0x00220200;
+
+    // PA3 (CS) SETUP
+    GPIO_PORTA_DEN_R   |= (1 << 3);
+    GPIO_PORTA_DIR_R   |= (1 << 3); // Output
+    GPIO_PORTA_DATA_R  |= (1 << 3); // Initialize High
+
+    // 3. Configure SSI0
+    SSI0_CR1_R = 0; // Disable SSI0
+
+    // Clear MS bit for Master
+    SSI0_CR1_R &= ~SSI_CR1_MS;
+
+    // Set Clock Prescale
+    // System Clock (16MHz) / 4 = 4 MHz
+    SSI0_CC_R = 0;
+    SSI0_CPSR_R = 4;
+
+    //Mode 0 (SPO=0, SPH=0), 8-bit data
+    SSI0_CR0_R = (0 << 8) | SSI_CR0_FRF_MOTO | SSI_CR0_DSS_8;
+
+    SSI0_CR1_R |= SSI_CR1_SSE; // Enable SSI0
+}
+
+uint8_t spi_transfer(uint8_t data) {
+    // Drain FIFO
+    while ((SSI0_SR_R & SSI_SR_RNE) != 0) {
+        volatile uint32_t junk = SSI0_DR_R;
+    }
+
+    // Wait until TX FIFO is not full
+    while ((SSI0_SR_R & SSI_SR_TNF) == 0) {};
+
+    // Send Data
+    SSI0_DR_R = data;
+
+    // Wait until the SSI is not busy
+    while ((SSI0_SR_R & SSI_SR_BSY) != 0) {};
+
+    // Read new data
+    return (uint8_t)(SSI0_DR_R & 0xFF);
+}
+
+// Pull CS Low to start communication
+void spi_cs_select(void) {
+    GPIO_PORTA_DATA_R &= ~(1 << 3);
+}
+
+// Push CS High to stop communication
+void spi_cs_deselect(void) {
+    GPIO_PORTA_DATA_R |= (1 << 3);
 }

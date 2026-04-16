@@ -38,11 +38,26 @@
 #define IMU_PACKET 0x02
 #define MOTOR_PACKET 0x03
 
-uint8_t hazardDetected;
+//Initializes Open Interface
+void oi_init(void);
+
+//Updates all of the sensors (Added for backwards compatibility)
+void oi_update(void);
+
+void oi_update_packet(uiint8_t packet);
 
 //Initializes the interrupt pin
-void oi_STM_INT_EN(void);
+void oi_STM_Interrupt_EN(void);
 
 void GPIOC_Handler(void);
+
+void spi_master_init(void);
+
+uint8_t spi_transfer(uint8_t data);
+
+void spi_cs_select(void);
+
+void spi_cs_deselect(void);
+
 
 #endif /* OPEN_INTERFACE_H_ */

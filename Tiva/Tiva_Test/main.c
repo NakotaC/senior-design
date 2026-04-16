@@ -3,7 +3,6 @@
 #include <time.h>
 #include "Timer.h"
 #include <stdio.h>
-#include "spi.h"
 #include "open_interface.h"
 #include "uart.h"
 #include "inc/hw_memmap.h"
@@ -17,16 +16,13 @@ void simple_delay(uint32_t count) {
 }
 
 int main(void) {
-    spi_master_init();
+    oi_init();
     uart_init();
     timer_init();
-    oi_STM_INT_EN();
+
 
     //Enable UART0
     ConfigureUART0();
-
-    // Ensure CS starts deselected (High)
-    spi_cs_deselect();
 
     UARTprintf("\n\r=== Tiva -> Nucleo Echo Test ===\n\r");
 
