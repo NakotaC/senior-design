@@ -17,7 +17,7 @@
 
 volatile bool g_spi_data_ready = false;
 volatile uint8_t g_spi_rx_byte = 0;
-uint8_t hazardDetected;
+uint8_t hazardDetected = 0;
 
 void oi_init(){
     spi_master_init();
@@ -44,12 +44,13 @@ void oi_update(sensor_packet_t *packet){
 }
 
 void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms){
+
     spi_cs_select();       // pull select low
     spi_transfer(OI_OPCODE_DRIVE_WHEELS); // Send opcode to drive the wheels
 
-    spi_transfer(right_motor_mms >> 8);
+    spi_transfer(right_motor_mms << 8);
     spi_transfer(right_motor_mms & 0xff);
-    spi_transfer(left_motor_mms >> 8);
+    spi_transfer(left_motor_mms << 8);
     spi_transfer(left_motor_mms & 0xff);
 
     spi_cs_deselect();
