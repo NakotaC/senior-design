@@ -61,15 +61,107 @@ void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms){
 
 //Updates the specific packet or group that's passed as an argument
 void oi_update_packet(sensor_packet_t *packet, uint8_t packet_type){
+    int packet_size = 0;
+    if(packet_type == OI_SENSOR_DISTANCE || packet_type == OI_SENSOR_DISTANCE_HAZARD 
+        || packet_type == OI_SENSOR_DISTANCE_IMU || packet_type == OI_SENSOR_DISTANCE_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_ALL 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR){
+        packet_size += DISTANCE_PACKET_SIZE;
+    } 
+    if (packet_type == OI_SENSOR_IMU || packet_type == OI_SENSOR_IMU_HAZARD 
+        || packet_type == OI_SENSOR_IMU_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
+        || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_ALL){
+        packet_size += IMU_PACKET_SIZE;
+    } 
+    if (packet_type == OI_SENSOR_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD || packet_type == OI_SENSOR_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_ALL){
+        packet_size += HAZARD_PACKET_SIZE;
+    }
+     if (packet_type == OI_SENSOR_MOTOR || packet_type == OI_SENSOR_IMU_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_MOTOR || packet_type == OI_SENSOR_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_ALL){
+        packet_size += MOTOR_PACKET_SIZE;
+        
+    }
+    if (packet_type == OI_SENSOR_BATTERY || packet_type == OI_SENSOR_ALL){
+        packet_size += BATTERY_PACKET_SIZE;
+    }
 
+    if( packet_size == 0){
+        //Invalid packet type
+        return;
+    }
+
+    uint8_t rx_buf[packet_size];
+
+    spi_cs_select();       // pull select low
+    spi_transfer(packet_type); // Send opcode for all sensors
+
+    simple_delay(500);
+
+    spi_receive_bytes(rx_buf, packet_size);
+    spi_cs_deselect();     // select high
+
+    parse_sensor_data(packet, rx_buf, packet_type);
     
 }
 
 void parse_sensor_data(sensor_packet_t *packet, uint8_t *buf, uint8_t packet_type){
         //TODO: Properly configure all sensor data handling
-    packet->left_encoder = (uint16_t) (buf[2] << 8 | buf[3]); //I think this is correct. Need to verify
-    packet->right_encoder = (uint16_t) (buf[4] << 8 | buf[5]); //I think this is correct. Need to verify
-    
+    if(packet_type == OI_SENSOR_DISTANCE || packet_type == OI_SENSOR_DISTANCE_HAZARD 
+        || packet_type == OI_SENSOR_DISTANCE_IMU || packet_type == OI_SENSOR_DISTANCE_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_ALL 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR){
+        packet->left_encoder = (uint16_t) (buf[0] << 8 | buf[1]); //I think this is correct. Need to verify
+        packet->right_encoder = (uint16_t) (buf[2] << 8 | buf[3]); //I think this is correct. Need to verify
+        packet->target_vel_L = (int16_t) (buf[4] << 8 | buf[5]); //I think this is correct. Need to verify
+        packet->actual_vel_L = (int16_t) (buf[6] << 8 | buf[7]); //I think this is correct. Need to verify
+        packet->target_vel_R = (int16_t) (buf[8] << 8 | buf[9]); //I think this is correct. Need to verify
+        packet->actual_vel_R = (int16_t) (buf[10] << 8 | buf[11]); //I think this is correct. Need to verify
+        packet+=12;
+    } 
+    if (packet_type == OI_SENSOR_MOTOR || packet_type == OI_SENSOR_IMU_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_MOTOR || packet_type == OI_SENSOR_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_ALL){
+        packet->pwm_L = (uint16_t) (buf[0] << 8 | buf[1]); //I think this is correct. Need to verify
+        packet->pwm_R = (uint16_t) (buf[2] << 8 | buf[3]); //I think this is correct. Need to verify
+        packet->integral_L = (int16_t) (buf[4] << 8 | buf[5]); //I think this is correct. Need to verify
+        packet->integral_R = (int16_t) (buf[6] << 8 | buf[7]); //I think this is correct. Need to verify
+        packet+=12;
+    }
+    if (packet_type == OI_SENSOR_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD || packet_type == OI_SENSOR_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_ALL){
+        packet->bump_L = buf[0];
+        packet->bump_R = buf[1];
+        packet->cliff_left = buf[2];
+        packet->cliff_right = buf[3];
+        packet+=4;
+    }
+    if (packet_type == OI_SENSOR_IMU || packet_type == OI_SENSOR_IMU_HAZARD 
+        || packet_type == OI_SENSOR_IMU_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU 
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
+        || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR 
+        || packet_type == OI_SENSOR_ALL){
+        packet->IMU_Distance = (uint16_t) (buf[0] << 8 | buf[1]); //I think this is correct. Need to verify
+        packet->IMU_Angle = (uint16_t) (buf[2] << 8 | buf[3]); //I think this is correct. Need to verify
+        packet+=4;
+    } 
+    if (packet_type == OI_SENSOR_BATTERY || packet_type == OI_SENSOR_ALL){
+        packet->battery_voltage = (uint16_t) (buf[0] << 8 | buf[1]); //I think this is correct. Need to verify
+        packet+=2;
+    }
 }
 
 

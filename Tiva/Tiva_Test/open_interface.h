@@ -57,9 +57,31 @@
 #define OI_OPCODE_CONFIG_READ 172 /* 0 bytes: request config_packet_t back */
 
 /* Sensor group for full-packet request */
-#define OI_SENSOR_GROUP_ALL 100
+#define OI_SENSOR_ALL 100
+#define OI_SENSOR_DISTANCE 68
+#define OI_SENSOR_IMU 69
+#define OI_SENSOR_HAZARD 71
+#define OI_SENSOR_BATTERY 72
+#define OI_SENSOR_MOTOR 73
+#define OI_SENSOR_DISTANCE_IMU 74
+#define OI_SENSOR_DISTANCE_HAZARD 75
+#define OI_SENSOR_DISTANCE_MOTOR 76
+#define OI_SENSOR_IMU_HAZARD 77
+#define OI_SENSOR_IMU_MOTOR 78
+#define OI_SENSOR_HAZARD_MOTOR 79
+#define OI_SENSOR_DISTANCE_IMU_HAZARD 80
+#define OI_SENSOR_DISTANCE_IMU_MOTOR 81
+#define OI_SENSOR_DISTANCE_HAZARD_MOTOR 82
+#define OI_SENSOR_IMU_HAZARD_MOTOR 83
+#define OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR 84
+
 
 #define ALL_SENSOR_PACKET_SIZE 32
+#define IMU_PACKET_SIZE 12            // MAY NEED TO UPDATE THIS
+#define DISTANCE_PACKET_SIZE 4        // MAY NEED TO UPDATE THIS
+#define HAZARD_PACKET_SIZE 2          // MAY NEED TO UPDATE THIS
+#define MOTOR_PACKET_SIZE 8           // MAY NEED TO UPDATE THIS
+#define BATTERY_PACKET_SIZE 2         // MAY NEED TO UPDATE THIS
 
 typedef struct __attribute__((packed)) {
   /* Header (2 bytes) */
@@ -90,6 +112,8 @@ typedef struct __attribute__((packed)) {
 
     uint16_t IMU_Distance;
     uint16_t IMU_Angle;
+
+    uint16_t battery_voltage;
 
   /* Reserved for future sensors — IR, etc. (2 B)          */
   uint8_t reserved[2];
