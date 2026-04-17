@@ -7,7 +7,7 @@
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2026 STMicroelectronics.
+  * Copyright (c) 2025 STMicroelectronics.
   * All rights reserved.
   *
   * This software is licensed under terms that can be found in the LICENSE file
@@ -28,9 +28,6 @@ extern "C" {
 
 /* Includes ------------------------------------------------------------------*/
 #include "stm32g4xx_hal.h"
-
-#include "stm32g4xx_nucleo.h"
-#include <stdio.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -62,36 +59,36 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define RCC_OSC32_IN_Pin GPIO_PIN_14
-#define RCC_OSC32_IN_GPIO_Port GPIOC
-#define RCC_OSC32_OUT_Pin GPIO_PIN_15
-#define RCC_OSC32_OUT_GPIO_Port GPIOC
-#define RCC_OSC_IN_Pin GPIO_PIN_0
-#define RCC_OSC_IN_GPIO_Port GPIOF
-#define RCC_OSC_OUT_Pin GPIO_PIN_1
-#define RCC_OSC_OUT_GPIO_Port GPIOF
-#define DIRB_Pin GPIO_PIN_0
-#define DIRB_GPIO_Port GPIOA
-#define ENB_Pin GPIO_PIN_6
-#define ENB_GPIO_Port GPIOA
-#define EN_Pin GPIO_PIN_10
-#define EN_GPIO_Port GPIOB
+#define DIR_B_Pin GPIO_PIN_0
+#define DIR_B_GPIO_Port GPIOA
+#define VCP_TX_Pin GPIO_PIN_2
+#define VCP_TX_GPIO_Port GPIOA
+#define VCP_RX_Pin GPIO_PIN_3
+#define VCP_RX_GPIO_Port GPIOA
+#define EN_B_Pin GPIO_PIN_6
+#define EN_B_GPIO_Port GPIOA
+#define EN_A_Pin GPIO_PIN_10
+#define EN_A_GPIO_Port GPIOB
 #define TIVA_INT_Pin GPIO_PIN_6
 #define TIVA_INT_GPIO_Port GPIOC
+#define TIVA_INT_EXTI_IRQn EXTI9_5_IRQn
 #define BUMP_LEFT_Pin GPIO_PIN_8
 #define BUMP_LEFT_GPIO_Port GPIOC
 #define BUMP_LEFT_EXTI_IRQn EXTI9_5_IRQn
 #define BUMP_RIGHT_Pin GPIO_PIN_9
 #define BUMP_RIGHT_GPIO_Port GPIOC
 #define BUMP_RIGHT_EXTI_IRQn EXTI9_5_IRQn
-#define T_SWDIO_Pin GPIO_PIN_13
-#define T_SWDIO_GPIO_Port GPIOA
-#define T_SWCLK_Pin GPIO_PIN_14
-#define T_SWCLK_GPIO_Port GPIOA
-#define T_SWO_Pin GPIO_PIN_3
-#define T_SWO_GPIO_Port GPIOB
+#define DIR_A_Pin GPIO_PIN_4
+#define DIR_A_GPIO_Port GPIOB
+#define MOT_STDBY_Pin GPIO_PIN_6
+#define MOT_STDBY_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
+
+// Virtual Addresses for eeprom variables
+#define VIRT_ADDR_KP  0x1001
+#define VIRT_ADDR_KI  0x1002
+#define VIRT_ADDR_KD  0x1003
 
 /* USER CODE END Private defines */
 

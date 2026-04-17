@@ -34,29 +34,105 @@
 #define BIT6        0x40
 #define BIT7        0x80
 
-#define HAZARD_PACKET 0x01
-#define IMU_PACKET 0x02
-#define MOTOR_PACKET 0x03
+/* ── OI Opcodes (Pico → Nucleo) ───────────────────────────────────
+ *
+ * Standard opcodes match the original iRobot Create OI spec so that
+ * higher-level code (open_interface.c) doesn't need to change.
+ * Custom opcodes (≥ 169) are CyBot extensions.
+ */
+
+#define OI_OPCODE_START 128
+#define OI_OPCODE_BAUD 129
+#define OI_OPCODE_SAFE 131
+#define OI_OPCODE_FULL 132
+#define OI_OPCODE_LEDS 139
+#define OI_OPCODE_SENSORS 142
+#define OI_OPCODE_DRIVE_WHEELS 145
+#define OI_OPCODE_STOP 173
+
+/* CyBot-specific opcodes */
+#define OI_OPCODE_ECHO 169        /* Latency test: send 1 byte, get it back  */
+#define OI_OPCODE_PID_TOGGLE 170  /* 1 byte: 0 = disable, 1 = enable         */
+#define OI_OPCODE_PID_SET 171     /* 6 bytes: Kp, Ki, Kd (int16 × 1000)      */
+#define OI_OPCODE_CONFIG_READ 172 /* 0 bytes: request config_packet_t back */
+
+/* Sensor group for full-packet request */
+#define OI_SENSOR_GROUP_ALL 100
+
+#define ALL_SENSOR_PACKET_SIZE 32
+
+typedef struct __attribute__((packed)) {
+  /* Header (2 bytes) */
+  uint8_t version; /* CYBOT_PROTOCOL_VERSION                      */
+  uint8_t flags;   /* bit0 = PID streaming, bit1 = flash dirty    */
+
+  /* Encoder counts — raw timer values for distance/angle on Pico (4 B) */
+  uint16_t left_encoder;
+  uint16_t right_encoder;
+
+  /* Velocity — replaces the old "PID:..." ASCII telemetry (8 B)         */
+  int16_t target_vel_L; /* mm/s, ×10 for 0.1 mm/s resolution          */
+  int16_t actual_vel_L;
+  int16_t target_vel_R;
+  int16_t actual_vel_R;
+
+  /* Motor diagnostics (8 B)                                             */
+  uint16_t pwm_L; /* Current duty cycle (0–4249)                 */
+  uint16_t pwm_R;
+  int16_t integral_L; /* PID I-term (for windup monitoring)          */
+  int16_t integral_R;
+
+    uint8_t bump_L;
+    uint8_t bump_R;
+
+    uint8_t cliff_left;
+    uint8_t cliff_right;
+
+    uint16_t IMU_Distance;
+    uint16_t IMU_Angle;
+
+  /* Reserved for future sensors — IR, etc. (2 B)          */
+  uint8_t reserved[2];
+
+} sensor_packet_t;
+
+/* Compile-time check: ensure the struct matches SENSOR_PACKET_SIZE */
+_Static_assert(sizeof(sensor_packet_t) == ALL_SENSOR_PACKET_SIZE,
+               "sensor_packet_t size mismatch — update SENSOR_PACKET_SIZE");
 
 //Initializes Open Interface
 void oi_init(void);
 
 //Updates all of the sensors (Added for backwards compatibility)
-void oi_update(void);
+void oi_update(sensor_packet_t *packet);
 
-void oi_update_packet(uiint8_t packet);
+void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms);
 
-//Initializes the interrupt pin
+//Updates the specific packet or group that's passed as an argument
+void oi_update_packet(sensor_packet_t *packet, uint8_t packet_type);
+
+void parse_sensor_data(sensor_packet_t *packet, uint8_t *buf, uint8_t packet_type);
+
+//Initializes the interrupt pin to alert for hazards
 void oi_STM_Interrupt_EN(void);
 
+//Interrupt handler for the interrupt pin
 void GPIOC_Handler(void);
 
+//Initializes the Tiva as the master of a SPI connection
 void spi_master_init(void);
 
+/*Runs the SPI clock and sends the data given as an argument.
+* Returns any data recieved from the slave microcontroller.
+*/
 uint8_t spi_transfer(uint8_t data);
 
+void spi_receive_bytes(uint8_t *buf, uint8_t len);
+
+//Pulls the SPI select pin low to initiate SPI transaction
 void spi_cs_select(void);
 
+//Pulls the SPI select pin high to stop SPI transaction
 void spi_cs_deselect(void);
 
 

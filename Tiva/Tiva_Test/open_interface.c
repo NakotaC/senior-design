@@ -15,8 +15,6 @@
 
 #include "open_interface.h"
 
-#define ALL_SENSORS (uint8_t) 100
-
 volatile bool g_spi_data_ready = false;
 volatile uint8_t g_spi_rx_byte = 0;
 uint8_t hazardDetected;
@@ -30,21 +28,49 @@ void oi_init(){
     spi_cs_deselect();
 }
 
-void oi_update(void){
-        spi_cs_select();       // pull select low
-        spi_transfer(ALL_SENSORS); // Send opcode for all sensors
-        spi_cs_deselect();     // pull select high
+void oi_update(sensor_packet_t *packet){
+    uint8_t rx_buf[ALL_SENSOR_PACKET_SIZE];
 
-        simple_delay(500);
-        spi_cs_select();       // select low
+    spi_cs_select();       // pull select low
+    spi_transfer(OI_SENSOR_GROUP_ALL); // Send opcode for all sensors
 
-        //TODO: Properly configure all sensor data handling
-        bump_left = spi_transfer(0xFF);
-        bump_right = spi_transfer(0xFF);
-        cliff_left = spi_transfer(0xFF);
-        cliff_right = spi_transfer(0xFF);
-        spi_cs_deselect();     // select high
+    simple_delay(500);
+
+    spi_receive_bytes(rx_buf, ALL_SENSOR_PACKET_SIZE);
+    spi_cs_deselect();     // select high
+
+    parse_sensor_data(packet, rx_buf, OI_SENSOR_GROUP_ALL);
+
 }
+
+void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms){
+    spi_cs_select();       // pull select low
+    spi_transfer(OI_OPCODE_DRIVE_WHEELS); // Send opcode to drive the wheels
+
+    spi_transfer(right_motor_mms >> 8);
+    spi_transfer(right_motor_mms & 0xff);
+    spi_transfer(left_motor_mms >> 8);
+    spi_transfer(left_motor_mms & 0xff);
+
+    spi_cs_deselect();
+
+
+}
+
+
+//Updates the specific packet or group that's passed as an argument
+void oi_update_packet(sensor_packet_t *packet, uint8_t packet_type){
+
+    
+}
+
+void parse_sensor_data(sensor_packet_t *packet, uint8_t *buf, uint8_t packet_type){
+        //TODO: Properly configure all sensor data handling
+    packet->left_encoder = (uint16_t) (buf[2] << 8 | buf[3]); //I think this is correct. Need to verify
+    packet->right_encoder = (uint16_t) (buf[4] << 8 | buf[5]); //I think this is correct. Need to verify
+    
+}
+
 
 void oi_STM_Interrupt_EN(void){
 SYSCTL_RCGCGPIO_R |= BIT2;                  // enable clock to GPIO Port C
@@ -136,6 +162,13 @@ uint8_t spi_transfer(uint8_t data) {
 
     // Read new data
     return (uint8_t)(SSI0_DR_R & 0xFF);
+}
+
+void spi_receive_bytes(uint8_t *buf, uint8_t len) {
+    uint8_t i = 0;
+    for (i = 0; i < len; i++) {
+        buf[i] = spi_transfer(0xFF);
+    }
 }
 
 // Pull CS Low to start communication
