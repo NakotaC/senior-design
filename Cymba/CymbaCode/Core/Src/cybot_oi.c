@@ -103,6 +103,14 @@ static volatile float actual_velocity_mms_R = 0.0f;
 volatile uint8_t bump_L = 0;
 volatile uint8_t bump_R = 0;
 
+volatile uint8_t cliff_L = 0;
+volatile uint8_t cliff_R = 0;
+
+/* ══════════════════════════════════════════════════════════════════════
+ *  IMU Variables
+ * ══════════════════════════════════════════════════════════════════════ */
+	uint16_t IMU_distance = 0;
+	uint16_t IMU_angle = 0;
 
 /* ══════════════════════════════════════════════════════════════════════
  *  Flash / Deferred Cleanup
@@ -171,32 +179,112 @@ static void execute_leds(uint8_t led_bits, uint8_t power_color,
  * This replaces the old 80-byte UART packet.  All telemetry data that
  * used to be sent as "PID:..." ASCII is now packed into struct fields.
  */
-static void build_sensor_packet(sensor_packet_t *pkt) {
+static void build_sensor_packet(sensor_packet_t *pkt, uint8_t type) {
   memset(pkt, 0, sizeof(sensor_packet_t));
 
-  /* Header */
-  pkt->version = CYBOT_PROTOCOL_VERSION;
-  pkt->flags = (g_pid_telemetry_enabled ? FLAG_PID_ACTIVE : 0);
+  //Default case for all sensors request. Added for redundancy in testing
+  if (type == OI_SENSOR_ALL){
+	  /* Encoder counts — raw timer values */
+	  pkt->left_encoder = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
+	  pkt->right_encoder = 65535 - (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
 
-  /* Encoder counts — raw timer values */
-  pkt->left_encoder = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
-  pkt->right_encoder = 65535 - (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
+	  /* Velocity (×10 for 0.1 mm/s resolution) */
+	  pkt->target_vel_L = (int16_t)(target_velocity_mms_L * 10.0f);
+	  pkt->actual_vel_L = (int16_t)(actual_velocity_mms_L * 10.0f);
+	  pkt->target_vel_R = (int16_t)(target_velocity_mms_R * 10.0f);
+	  pkt->actual_vel_R = (int16_t)(actual_velocity_mms_R * 10.0f);
 
-  /* Velocity (×10 for 0.1 mm/s resolution) */
-  pkt->target_vel_L = (int16_t)(target_velocity_mms_L * 10.0f);
-  pkt->actual_vel_L = (int16_t)(actual_velocity_mms_L * 10.0f);
-  pkt->target_vel_R = (int16_t)(target_velocity_mms_R * 10.0f);
-  pkt->actual_vel_R = (int16_t)(actual_velocity_mms_R * 10.0f);
+	  /* Motor diagnostics */
+	  pkt->pwm_L = (uint16_t)__HAL_TIM_GET_COMPARE(&htim2, TIM_CHANNEL_2);
+	  pkt->pwm_R = (uint16_t)__HAL_TIM_GET_COMPARE(&htim3, TIM_CHANNEL_2);
+	  pkt->integral_L = (int16_t)integral_L;
+	  pkt->integral_R = (int16_t)integral_R;
 
-  /* Motor diagnostics */
-  pkt->pwm_L = (uint16_t)__HAL_TIM_GET_COMPARE(&htim2, TIM_CHANNEL_2);
-  pkt->pwm_R = (uint16_t)__HAL_TIM_GET_COMPARE(&htim3, TIM_CHANNEL_2);
-  pkt->integral_L = (int16_t)integral_L;
-  pkt->integral_R = (int16_t)integral_R;
+	  /* Hazard Sensor Values*/
+	  pkt->bump_L = (uint8_t)bump_L;
+	  pkt->bump_R = (uint8_t)bump_R;
+	  pkt->cliff_L = (uint8_t)cliff_L;
+	  pkt->cliff_R = (uint8_t)cliff_R;
 
-  /* Sensor Values*/
-  pkt->bump_L = (uint8_t)bump_L;
-  pkt->bump_R = (uint8_t)bump_R;
+	  //TODO Add IMU to packet and add handling
+
+	  pkt->IMU_Distance = (uint16_t) IMU_distance;
+	  pkt->IMU_Angle = (uint16_t) IMU_angle;
+
+	  //TODO Add battery to packet and add handling
+
+	  /* Reset the hazard interrupt pin and re-arm sensors	*/
+	  HAL_GPIO_WritePin(GPIOC, TIVA_INT_Pin, GPIO_PIN_RESET);
+		  bump_L = 0;
+		  bump_R = 0;
+		  return;
+  }
+
+  //Proper packet creation allowing for partial packets
+  if(type == OI_SENSOR_DISTANCE || type == OI_SENSOR_DISTANCE_HAZARD
+      || type == OI_SENSOR_DISTANCE_IMU || type == OI_SENSOR_DISTANCE_MOTOR
+      || type == OI_SENSOR_DISTANCE_IMU_HAZARD || type == OI_SENSOR_ALL
+      || type == OI_SENSOR_DISTANCE_IMU_HAZARD || type == OI_SENSOR_DISTANCE_IMU_MOTOR
+      || type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR){
+
+	  /* Encoder counts — raw timer values */
+	 	  pkt->left_encoder = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
+	 	  pkt->right_encoder = 65535 - (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
+
+	 	  /* Velocity (×10 for 0.1 mm/s resolution) */
+	 	  pkt->target_vel_L = (int16_t)(target_velocity_mms_L * 10.0f);
+	 	  pkt->actual_vel_L = (int16_t)(actual_velocity_mms_L * 10.0f);
+	 	  pkt->target_vel_R = (int16_t)(target_velocity_mms_R * 10.0f);
+	 	  pkt->actual_vel_R = (int16_t)(actual_velocity_mms_R * 10.0f);
+
+  }
+  if (type == OI_SENSOR_MOTOR || type == OI_SENSOR_IMU_MOTOR
+     || type == OI_SENSOR_DISTANCE_MOTOR || type == OI_SENSOR_HAZARD_MOTOR
+     || type == OI_SENSOR_IMU_HAZARD_MOTOR || type == OI_SENSOR_DISTANCE_IMU_MOTOR
+     || type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || type == OI_SENSOR_ALL){
+
+	  /* Motor diagnostics */
+	  	  pkt->pwm_L = (uint16_t)__HAL_TIM_GET_COMPARE(&htim2, TIM_CHANNEL_2);
+	  	  pkt->pwm_R = (uint16_t)__HAL_TIM_GET_COMPARE(&htim3, TIM_CHANNEL_2);
+	  	  pkt->integral_L = (int16_t)integral_L;
+	  	  pkt->integral_R = (int16_t)integral_R;
+
+ }
+  if (type == OI_SENSOR_HAZARD || type == OI_SENSOR_IMU_HAZARD
+      || type == OI_SENSOR_DISTANCE_HAZARD || type == OI_SENSOR_HAZARD_MOTOR
+      || type == OI_SENSOR_DISTANCE_HAZARD || type == OI_SENSOR_IMU_HAZARD
+      || type == OI_SENSOR_DISTANCE_IMU_HAZARD || type == OI_SENSOR_IMU_HAZARD_MOTOR
+      || type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR || type == OI_SENSOR_ALL){
+
+	  /* Hazard Sensor Values*/
+	  pkt->bump_L = (uint8_t)bump_L;
+	  pkt->bump_R = (uint8_t)bump_R;
+	  pkt->cliff_L = (uint8_t)cliff_L;
+	  pkt->cliff_R = (uint8_t)cliff_R;
+
+	  /* Reset the hazard interrupt pin and re-arm sensors	*/
+	  HAL_GPIO_WritePin(GPIOC, TIVA_INT_Pin, GPIO_PIN_RESET);
+		  bump_L = 0;
+		  bump_R = 0;
+  }
+
+   if (type == OI_SENSOR_IMU || type == OI_SENSOR_IMU_HAZARD
+       || type == OI_SENSOR_IMU_MOTOR || type == OI_SENSOR_DISTANCE_IMU
+       || type == OI_SENSOR_DISTANCE_IMU_HAZARD || type == OI_SENSOR_DISTANCE_IMU_MOTOR
+       || type == OI_SENSOR_IMU_HAZARD_MOTOR || type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR
+       || type == OI_SENSOR_ALL){
+
+		  //TODO Add IMU to packet and add handling
+
+		  pkt->IMU_Distance = (uint16_t) IMU_distance;
+		  pkt->IMU_Angle = (uint16_t) IMU_angle;
+
+   }
+  if (type == OI_SENSOR_BATTERY || type == OI_SENSOR_ALL){
+	  //TODO Add battery to packet and add handling
+  }
+
+
 
 }
 
@@ -236,11 +324,10 @@ void cybot_spi_process_frame(const uint8_t *rx_frame, uint8_t *tx_frame,
 
   switch (opcode) {
 
-  /* ── Sensor query (opcode 142) ─────────────────────────────────── */
-  case OI_OPCODE_SENSORS:
-    /* rx_frame[1] is the sensor group ID (100 = all) — we always
-     * return the full packet regardless of group. */
-    build_sensor_packet((sensor_packet_t *)tx_frame);
+  /* ── ANY Sensor query (opcode 68-100 currently) ─────────────────────────────────── */
+  case OI_SENSOR_DISTANCE...OI_SENSOR_ALL:
+    /*Build sensor packet with the requested sensors*/
+    build_sensor_packet((sensor_packet_t *)tx_frame, opcode);
     break;
 
   /* ── Drive wheels (opcode 145) ─────────────────────────────────── */
@@ -475,4 +562,12 @@ void cybot_oi_run_pid_controller(void) {
     actual_velocity_mms_R = 0.0f;
     actual_velocity_mms_L = 0.0f;
   }
+}
+
+void cybot_oi_set_bump(uint8_t LeftorRight){
+	if(LeftorRight == 0){
+		bump_L = 0x01;
+	} else if (LeftorRight == 1){
+		bump_R = 0x01;
+	}
 }

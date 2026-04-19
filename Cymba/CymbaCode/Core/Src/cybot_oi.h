@@ -76,4 +76,6 @@ void cybot_oi_update_speed(void);
  */
 void cybot_oi_run_pid_controller(void);
 
+void cybot_oi_set_bump(uint8_t LeftorRight);
+
 #endif /* SRC_CYBOT_OI_H_ */

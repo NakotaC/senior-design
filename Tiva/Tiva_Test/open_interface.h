@@ -56,15 +56,35 @@
 #define OI_OPCODE_PID_SET 171     /* 6 bytes: Kp, Ki, Kd (int16 × 1000)      */
 #define OI_OPCODE_CONFIG_READ 172 /* 0 bytes: request config_packet_t back */
 
-/* Sensor group for full-packet request */
-#define OI_SENSOR_GROUP_ALL 100
+//* Sensor group for full-packet request */
+#define OI_SENSOR_ALL 100
+#define OI_SENSOR_DISTANCE 68
+#define OI_SENSOR_IMU 69
+#define OI_SENSOR_HAZARD 71
+#define OI_SENSOR_BATTERY 72
+#define OI_SENSOR_MOTOR 73
+#define OI_SENSOR_DISTANCE_IMU 74
+#define OI_SENSOR_DISTANCE_HAZARD 75
+#define OI_SENSOR_DISTANCE_MOTOR 76
+#define OI_SENSOR_IMU_HAZARD 77
+#define OI_SENSOR_IMU_MOTOR 78
+#define OI_SENSOR_HAZARD_MOTOR 79
+#define OI_SENSOR_DISTANCE_IMU_HAZARD 80
+#define OI_SENSOR_DISTANCE_IMU_MOTOR 81
+#define OI_SENSOR_DISTANCE_HAZARD_MOTOR 82
+#define OI_SENSOR_IMU_HAZARD_MOTOR 83
+#define OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR 84
+
 
 #define ALL_SENSOR_PACKET_SIZE 32
+#define DISTANCE_PACKET_SIZE 12        // MAY NEED TO UPDATE THIS
+#define MOTOR_PACKET_SIZE 8           // MAY NEED TO UPDATE THIS
+#define HAZARD_PACKET_SIZE 4          // MAY NEED TO UPDATE THIS
+#define IMU_PACKET_SIZE 4            // MAY NEED TO UPDATE THIS
+#define BATTERY_PACKET_SIZE 2         // MAY NEED TO UPDATE THIS
+
 
 typedef struct __attribute__((packed)) {
-  /* Header (2 bytes) */
-  uint8_t version; /* CYBOT_PROTOCOL_VERSION                      */
-  uint8_t flags;   /* bit0 = PID streaming, bit1 = flash dirty    */
 
   /* Encoder counts — raw timer values for distance/angle on Pico (4 B) */
   uint16_t left_encoder;
@@ -91,27 +111,30 @@ typedef struct __attribute__((packed)) {
     uint16_t IMU_Distance;
     uint16_t IMU_Angle;
 
+    uint16_t battery_voltage;
+
   /* Reserved for future sensors — IR, etc. (2 B)          */
   uint8_t reserved[2];
 
-} sensor_packet_t;
+} oi_packet_t;
+
 
 /* Compile-time check: ensure the struct matches SENSOR_PACKET_SIZE */
-_Static_assert(sizeof(sensor_packet_t) == ALL_SENSOR_PACKET_SIZE,
+_Static_assert(sizeof(oi_packet_t) == ALL_SENSOR_PACKET_SIZE,
                "sensor_packet_t size mismatch — update SENSOR_PACKET_SIZE");
 
 //Initializes Open Interface
 void oi_init(void);
 
 //Updates all of the sensors (Added for backwards compatibility)
-void oi_update(sensor_packet_t *packet);
+void oi_update(oi_packet_t *packet);
 
 void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms);
 
 //Updates the specific packet or group that's passed as an argument
-void oi_update_packet(sensor_packet_t *packet, uint8_t packet_type);
+void oi_update_packet(oi_packet_t *packet, uint8_t packet_type);
 
-void parse_sensor_data(sensor_packet_t *packet, uint8_t *buf, uint8_t packet_type);
+void parse_sensor_data(oi_packet_t *packet, uint8_t *buf, uint8_t packet_type);
 
 //Initializes the interrupt pin to alert for hazards
 void oi_STM_Interrupt_EN(void);
@@ -135,5 +158,15 @@ void spi_cs_select(void);
 //Pulls the SPI select pin high to stop SPI transaction
 void spi_cs_deselect(void);
 
+//Delays by number of clock cycles given as argument
+void simple_delay(uint32_t count);
+
+//Calculates the distance using the encoder counts
+short distance_encoder(uint16_t encoder_L, uint16_t encoder_R);
+
+/*Calculates the angle based on the encoder counts.
+* Follows Right Hand Rule (positive in Counter-Clockwise direction)
+*/
+short angle_encoder(uint16_t encoder_L, uint16_t encoder_R);
 
 #endif /* OPEN_INTERFACE_H_ */

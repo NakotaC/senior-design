@@ -45,6 +45,7 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+
 SPI_HandleTypeDef hspi2;
 
 TIM_HandleTypeDef htim1;
@@ -72,6 +73,8 @@ volatile bool    g_transfer_done = false;
 volatile uint8_t spi_rx_buf[SPI_BUF_SIZE];
 volatile uint8_t spi_tx_buf[SPI_BUF_SIZE];
 
+volatile uint8_t hazardDetected;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -85,6 +88,7 @@ static void MX_TIM4_Init(void);
 static void MX_TIM6_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_SPI2_Init(void);
+static void MX_CRC_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -182,6 +186,7 @@ int main(void)
   MX_TIM6_Init();
   MX_USART2_UART_Init();
   MX_SPI2_Init();
+  MX_CRC_Init();
   /* USER CODE BEGIN 2 */
   printf("\r\n\r\n=== STM32 BASEBOARD INITIALIZED (SPI) ===\r\n");
 
@@ -219,6 +224,13 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
+	  //Process a hazard being detected and alert the Tiva
+	  if(hazardDetected){
+		  hazardDetected = 0;
+
+		  HAL_GPIO_WritePin(GPIOC, TIVA_INT_Pin, GPIO_PIN_SET);
+	  }
 
     // Process completed SPI frame and re-arm for next transfer
     if (g_transfer_done) {
@@ -284,6 +296,35 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief CRC Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_CRC_Init(void)
+{
+
+  /* USER CODE BEGIN CRC_Init 0 */
+
+  /* USER CODE END CRC_Init 0 */
+
+  /* Peripheral clock enable */
+  LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_CRC);
+
+  /* USER CODE BEGIN CRC_Init 1 */
+
+  /* USER CODE END CRC_Init 1 */
+  LL_CRC_SetInputDataReverseMode(CRC, LL_CRC_INDATA_REVERSE_NONE);
+  LL_CRC_SetOutputDataReverseMode(CRC, LL_CRC_OUTDATA_REVERSE_NONE);
+  LL_CRC_SetPolynomialCoef(CRC, LL_CRC_DEFAULT_CRC32_POLY);
+  LL_CRC_SetPolynomialSize(CRC, LL_CRC_POLYLENGTH_32B);
+  LL_CRC_SetInitialData(CRC, LL_CRC_DEFAULT_CRC_INITVALUE);
+  /* USER CODE BEGIN CRC_Init 2 */
+
+  /* USER CODE END CRC_Init 2 */
+
 }
 
 /**
@@ -740,6 +781,20 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         cybot_oi_run_pid_controller();
     }
 }
+
+// 3. Bump Sensor interrupt
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+
+    if (GPIO_Pin == BUMP_LEFT_Pin) {
+        cybot_oi_set_bump(0);
+        hazardDetected = 1;
+    } else if (GPIO_Pin == BUMP_RIGHT_Pin) {
+        cybot_oi_set_bump(1);
+        hazardDetected = 1;
+    }
+}
+
 /* USER CODE END 4 */
 
 /**

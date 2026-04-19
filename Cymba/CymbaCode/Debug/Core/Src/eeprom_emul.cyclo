@@ -1,10 +1,10 @@
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:156:22:LL_CRC_ResetCRCCalculationUnit	1
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:172:22:LL_CRC_SetPolynomialSize	1
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:290:22:LL_CRC_SetPolynomialCoef	1
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:324:22:LL_CRC_FeedData32	1
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:336:22:LL_CRC_FeedData16	1
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:374:26:LL_CRC_ReadData16	1
-/home/nakota/STM32Cube/Repository/STM32Cube_FW_G4_V1.6.1/Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_bus.h:243:22:LL_AHB1_GRP1_EnableClock	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:156:22:LL_CRC_ResetCRCCalculationUnit	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:172:22:LL_CRC_SetPolynomialSize	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:290:22:LL_CRC_SetPolynomialCoef	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:324:22:LL_CRC_FeedData32	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:336:22:LL_CRC_FeedData16	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_crc.h:374:26:LL_CRC_ReadData16	1
+../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_bus.h:243:22:LL_AHB1_GRP1_EnableClock	1
 ../Core/Src/eeprom_emul.c:197:11:EE_Init	105
 ../Core/Src/eeprom_emul.c:633:11:EE_Format	14
 ../Core/Src/eeprom_emul.c:744:11:EE_ReadVariable32bits	3
