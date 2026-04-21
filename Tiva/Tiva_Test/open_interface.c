@@ -29,14 +29,18 @@ void oi_init(){
 }
 
 void oi_update(oi_packet_t *packet){
+    uint8_t tmp[32];
     uint8_t rx_buf[ALL_SENSOR_PACKET_SIZE];
 
     spi_cs_select();       // pull select low
     spi_transfer(OI_SENSOR_ALL); // Send opcode for all sensors
-    
+    spi_receive_bytes(tmp, 31);
     //TODO Figure out if delay is still required or what the lowest value is that works
+    spi_cs_deselect();
+    
     simple_delay(500); 
 
+    spi_cs_select();
     spi_receive_bytes(rx_buf, ALL_SENSOR_PACKET_SIZE);
     spi_cs_deselect();     // select high
 
@@ -46,6 +50,7 @@ void oi_update(oi_packet_t *packet){
 
 void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms){
 
+char *tmp[32];
     spi_cs_select();       // pull select low
     spi_transfer(OI_OPCODE_DRIVE_WHEELS); // Send opcode to drive the wheels
 
@@ -53,6 +58,8 @@ void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms){
     spi_transfer(right_motor_mms & 0xff);
     spi_transfer(left_motor_mms << 8);
     spi_transfer(left_motor_mms & 0xff);
+
+    spi_receive_bytes(tmp, 27);
 
     spi_cs_deselect();
 
@@ -100,7 +107,7 @@ void oi_update_packet(oi_packet_t *packet, uint8_t packet_type){
         return;
     }
 
-    uint8_t rx_buf[packet_size];
+    uint8_t *rx_buf = calloc(1, sizeof(oi_packet_t));
 
     spi_cs_select();       // pull select low
     spi_transfer(packet_type); // Send opcode for all sensors
@@ -230,7 +237,7 @@ void spi_master_init(void) {
     // Set Clock Prescale
     // System Clock (16MHz) / 4 = 4 MHz
     SSI0_CC_R = 0;
-    SSI0_CPSR_R = 4;
+    SSI0_CPSR_R = 16    ;
 
     //Mode 0 (SPO=0, SPH=0), 8-bit data
     SSI0_CR0_R = (0 << 8) | SSI_CR0_FRF_MOTO | SSI_CR0_DSS_8;
@@ -260,7 +267,7 @@ uint8_t spi_transfer(uint8_t data) {
 void spi_receive_bytes(uint8_t *buf, uint8_t len) {
     uint8_t i = 0;
     for (i = 0; i < len; i++) {
-        buf[i] = spi_transfer(0xFF);
+        buf[i] = spi_transfer(0x00);
     }
 }
 
