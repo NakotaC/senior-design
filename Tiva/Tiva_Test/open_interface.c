@@ -18,18 +18,27 @@
 volatile bool g_spi_data_ready = false;
 volatile uint8_t g_spi_rx_byte = 0;
 uint8_t hazardDetected = 0;
+static int prevLeft = 0;
+static int prevRight = 0;
+
+/* ══════════════════════════════════════════════════════════════════════
+ *  Physical Constants
+ * ══════════════════════════════════════════════════════════════════════ */
+
+static const float WHEEL_DIAMETER_MM = 96.0f;
+//static const float DT = 0.100f;                    /* 100 ms TIM6 period     */
+static const float COUNTS_PER_REV = 537.6f; /* 7 CPR × 4 × 19.2 gear */
+//static const float RPM_PER_CPS = 60.0f / 537.6f;
+static const float WHEEL_BASE_MM = 392.0f;
 
 void oi_init(){
     spi_master_init();
     oi_STM_Interrupt_EN();
-
-
     // Ensure CS starts deselected (High)
     spi_cs_deselect();
 }
 
 void oi_update(oi_packet_t *packet){
-    uint8_t tmp[32];
     uint8_t rx_buf[ALL_SENSOR_PACKET_SIZE];
 
     spi_cs_select();       // pull select low
@@ -110,10 +119,10 @@ void oi_update_packet(oi_packet_t *packet, uint8_t packet_type){
     simple_delay(500);
     
     spi_cs_select();       // pull select low
-    spi_receive_bytes(&rx_buf, packet_size);
+    spi_receive_bytes(rx_buf, packet_size);
     spi_cs_deselect();     // select high
 
-    parse_sensor_data(packet, &rx_buf, packet_type);
+    parse_sensor_data(packet, rx_buf, packet_type);
     
 }
 
@@ -123,8 +132,8 @@ void parse_sensor_data(oi_packet_t *packet, uint8_t *buf, uint8_t packet_type){
         || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_ALL 
         || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR 
         || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR){
-        packet->left_encoder = (uint16_t) (buf[0] << 8 | buf[1]); //I think this is correct. Need to verify
-        packet->right_encoder = (uint16_t) (buf[2] << 8 | buf[3]); //I think this is correct. Need to verify
+        packet->left_encoder = (uint16_t) (buf[1] << 8 | buf[0]); //I think this is correct. Need to verify
+        packet->right_encoder = (uint16_t) (buf[3] << 8 | buf[2]); //I think this is correct. Need to verify
         packet->target_vel_L = (int16_t) (buf[4] << 8 | buf[5]); //I think this is correct. Need to verify
         packet->actual_vel_L = (int16_t) (buf[6] << 8 | buf[7]); //I think this is correct. Need to verify
         packet->target_vel_R = (int16_t) (buf[8] << 8 | buf[9]); //I think this is correct. Need to verify
@@ -282,47 +291,87 @@ void simple_delay(uint32_t count) {
     for (i = 0; i < count; i++);
 }
 
-//ignore for now
-// short angle_encoder(uint16_t L, uint16_t R)
-// {
-//     static int first_pass = 1;
-//     static uint16_t prevLeft = 0;
-//     static uint16_t prevRight = 0;
+/**
+ * @brief Returns the average distance traveled by each wheel since the last
+ * call to oi_update
+ * @author Isaac Rex
+ *
+ * @param self oi sensor
+ * @return double average distance travled by each wheel since last call to oi_update()
+ */
+double oi_distance_encoder(oi_packet_t *self)
+{
+    static int first_pass = 1;
 
-//     // If no movement, return 0
-//     if ((leftEncoder == prevLeft) &&
-//         (rightEncoder == prevRight))
-//     {
-//         return 0.0;
-//     }
+    if (first_pass)
+    {
+        prevLeft = self->left_encoder;
+        prevRight = self->right_encoder;
+        first_pass = 0;
+        return 0.0;
+    }
 
-//     // First call initialization
-//     if (first_pass)
-//     {
-//         prevLeft = leftEncoder;
-//         prevRight = rightEncoder;
-//         first_pass = 0;
-//         return 0.0;
-//     }
+    // get distance moved in mm for the left and right wheel
+    // equation: ticks * (1/508.8)*72pi
+    // update the previous values to be correct
+    int16_t leftEncoderDiff  = (int16_t)((uint16_t)self->left_encoder - (uint16_t)prevLeft);
+    int16_t rightEncoderDiff = -((int16_t)((uint16_t)self->right_encoder - (uint16_t)prevRight));
+    double distLeft = (leftEncoderDiff) * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    double distRight = (rightEncoderDiff) * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    prevLeft = self->left_encoder;
+    prevRight = self->right_encoder;
 
-//     // Safe signed conversion (IMPORTANT FIX)
-//     int32_t leftDiff  = (int32_t)leftEncoder  - (int32_t)prevLeft;
-//     int32_t rightDiff = (int32_t)rightEncoder - (int32_t)prevRight;
+    // Total distance is average of both wheels' distance
+    return (distLeft + distRight) / 2.00;
+}
 
-//     // Handle 16-bit wrap-around
-//     if (leftDiff > 32767)  leftDiff -= 65536;
-//     if (leftDiff < -32768) leftDiff += 65536;
 
-//     if (rightDiff > 32767)  rightDiff -= 65536;
-//     if (rightDiff < -32768) rightDiff += 65536;
+double oi_radians_encoder(oi_packet_t *packet)
+{
+    static int first_pass = 1;
+    // static uint16_t prevLeft = 0;
+    // static uint16_t prevRight = 0;
 
-//     prevLeft = leftEncoder;
-//     prevRight = rightEncoder;
+    // If no movement, return 0
+    if ((packet->left_encoder == prevLeft) &&
+        (packet->right_encoder == prevRight))
+    {
+        return 0.0;
+    }
 
-//     double distLeft  = (double)leftDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
-//     double distRight = (double)rightDiff * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    // First call initialization
+    if (first_pass)
+    {
+        prevLeft = packet->left_encoder;
+        prevRight = packet->right_encoder;
+        first_pass = 0;
+        return 0.0;
+    }
 
-//     double radians = (distRight - distLeft) / WHEEL_BASE_MM;
+    // Safe signed conversion (IMPORTANT FIX)
+    int32_t leftDiff  = (int32_t)packet->left_encoder  - (int32_t)prevLeft;
+    int32_t rightDiff = (int32_t)packet->right_encoder - (int32_t)prevRight;
 
-//     return radians;
-// }
+    // Handle 16-bit wrap-around
+    if (leftDiff > 32767)  leftDiff -= 65536;
+    if (leftDiff < -32768) leftDiff += 65536;
+
+    if (rightDiff > 32767)  rightDiff -= 65536;
+    if (rightDiff < -32768) rightDiff += 65536;
+
+    prevLeft = packet->left_encoder;
+    prevRight = packet->right_encoder;
+
+    double distLeft  = (double)leftDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    double distRight = (double)rightDiff * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+
+    double radians = (distRight - distLeft) / WHEEL_BASE_MM;
+
+    return radians;
+}
+
+double oi_degrees_encoder(oi_packet_t *packet)
+{
+    return oi_radians_encoder(packet) * 180.00 / M_PI;
+    
+}

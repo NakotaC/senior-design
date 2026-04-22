@@ -35,39 +35,25 @@ oi_packet_t oi_packet = {0};
 
         left_encoder = oi_packet.left_encoder;
         right_encoder = oi_packet.right_encoder;
+         oi_distance_encoder(&oi_packet);
 
-        
+         
+        double distance = 0;
 
-        if(bump_left == 1){
-            //oi_setWheels(0, 0);
-            oi_setWheels(-100, -100);
-            simple_delay(5000);
-            oi_setWheels(100, -100);
-            simple_delay(5000);
-        }else{
-            oi_setWheels(100, 100);
+        // start turning left (left backward, right forward)
+        oi_setWheels(100, 100);
+
+        while (distance < 1000)
+        {
+            oi_update(&oi_packet);
+            bump_left = oi_packet.bump_L;
+            bump_right = oi_packet.bump_R;
+
+            distance += oi_distance_encoder(&oi_packet);
         }
 
-        //ignore for now
-        // short angle = 0;
-
-        // // start turning left (left backward, right forward)
-        // oi_setWheels(-100, 100);
-
-        // while (angle < 90)
-        // {
-        //     oi_update(&oi_packet);
-        //     bump_left = oi_packet.bump_L;
-        //     bump_right = oi_packet.bump_R;
-
-        //     angle += angle_encoder(
-        //          oi_packet.left_encoder,
-        //          oi_packet.right_encoder
-        //     );
-        // }
-
-        // oi_setWheels(0, 0);
-        // simple_delay(10000);
+        oi_setWheels(0, 0);
+        simple_delay(10000000);
 
     }
 }

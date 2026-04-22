@@ -191,7 +191,7 @@ static void build_sensor_packet(sensor_packet_t *pkt, uint8_t type) {
 
 	  /* Encoder counts — raw timer values */
 	 	  pkt->left_encoder = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
-	 	  pkt->right_encoder = 65535 - (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
+	 	  pkt->right_encoder = (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
 
 	 	  /* Velocity (×10 for 0.1 mm/s resolution) */
 	 	  pkt->target_vel_L = (int16_t)(target_velocity_mms_L * 10.0f);
@@ -526,6 +526,7 @@ void cybot_oi_update_speed(void) {
   left_prev_raw_count = current_raw_L;
   g_left_rpm = RPM_PER_CPS * ((float)delta_L / DT);
 }
+
 
 /* ══════════════════════════════════════════════════════════════════════
  *  PID Controller (called from TIM6 ISR)

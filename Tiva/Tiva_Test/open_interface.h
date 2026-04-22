@@ -161,12 +161,16 @@ void spi_cs_deselect(void);
 //Delays by number of clock cycles given as argument
 void simple_delay(uint32_t count);
 
+
 //Calculates the distance using the encoder counts
-short distance_encoder(uint16_t encoder_L, uint16_t encoder_R);
+double oi_distance_encoder(oi_packet_t *self);
+
+double oi_radians_encoder(oi_packet_t *packet);
 
 /*Calculates the angle based on the encoder counts.
 * Follows Right Hand Rule (positive in Counter-Clockwise direction)
 */
-short angle_encoder(uint16_t encoder_L, uint16_t encoder_R);
+double oi_degrees_encoder(oi_packet_t *packet);
+
 
 #endif /* OPEN_INTERFACE_H_ */
