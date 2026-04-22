@@ -219,15 +219,17 @@ static void build_sensor_packet(sensor_packet_t *pkt, uint8_t type) {
       || type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR || type == OI_SENSOR_ALL){
 
 	  /* Hazard Sensor Values*/
-	  pkt->bump_L = (uint8_t)bump_L;
-	  pkt->bump_R = (uint8_t)bump_R;
+	  //Alexis: changed to read sensor val directly
+	  pkt->bump_L = (HAL_GPIO_ReadPin(GPIOC, BUMP_LEFT_Pin) == GPIO_PIN_RESET);
+	  pkt->bump_R = (HAL_GPIO_ReadPin(GPIOC, BUMP_RIGHT_Pin) == GPIO_PIN_RESET);
 	  pkt->cliff_L = (uint8_t)cliff_L;
 	  pkt->cliff_R = (uint8_t)cliff_R;
 
 	  /* Reset the hazard interrupt pin and re-arm sensors	*/
 	  HAL_GPIO_WritePin(GPIOC, TIVA_INT_Pin, GPIO_PIN_RESET);
-		  bump_L = 0;
-		  bump_R = 0;
+	  //Alexis: Testing
+//	  	  bump_L = 0;
+//		  bump_R = 0;
   }
 
    if (type == OI_SENSOR_IMU || type == OI_SENSOR_IMU_HAZARD
@@ -333,8 +335,11 @@ void cybot_spi_process_frame(const uint8_t *rx_frame, uint8_t *tx_frame,
 
   /* ── Drive wheels (opcode 145) ─────────────────────────────────── */
   case OI_OPCODE_DRIVE_WHEELS: {
-    int16_t right = (int16_t)((rx_frame[0] << 8) | rx_frame[1]);
-    int16_t left = (int16_t)((rx_frame[2] << 8) | rx_frame[3]);
+//    int16_t right = (int16_t)((rx_frame[0] << 8) | rx_frame[1]);
+//    int16_t left = (int16_t)((rx_frame[2] << 8) | rx_frame[3]);
+	  //Alexis: Testing fixing cast
+	  int16_t right = (int16_t)(((uint16_t)rx_frame[0] << 8) | rx_frame[1]);
+	  int16_t left  = (int16_t)(((uint16_t)rx_frame[2] << 8) | rx_frame[3]);
     execute_drive(right, left);
     printf("SPI: DRIVE R=%d L=%d\r\n", right, left);
     break;
@@ -612,8 +617,8 @@ void cybot_oi_run_pid_controller(void) {
 
 void cybot_oi_set_bump(uint8_t LeftorRight){
 	if(LeftorRight == 0){
-		bump_L = 0x01;
+		bump_L = 1;
 	} else if (LeftorRight == 1){
-		bump_R = 0x01;
+		bump_R = 1;
 	}
 }

@@ -49,11 +49,14 @@ void oi_update(oi_packet_t *packet){
 void oi_setWheels(int16_t left_motor_mms, int16_t right_motor_mms) {
     spi_cs_select();
     spi_transfer(OI_OPCODE_DRIVE_WHEELS);
+
     simple_delay(1000);
     spi_transfer((uint16_t)right_motor_mms >> 8);   // high byte
     spi_transfer(right_motor_mms & 0xFF);            // low byte
+
     spi_transfer((uint16_t)left_motor_mms >> 8);
     spi_transfer(left_motor_mms & 0xFF);
+    
     spi_cs_deselect();
 }
 
@@ -278,3 +281,48 @@ void simple_delay(uint32_t count) {
     volatile uint32_t i;
     for (i = 0; i < count; i++);
 }
+
+//ignore for now
+// short angle_encoder(uint16_t L, uint16_t R)
+// {
+//     static int first_pass = 1;
+//     static uint16_t prevLeft = 0;
+//     static uint16_t prevRight = 0;
+
+//     // If no movement, return 0
+//     if ((leftEncoder == prevLeft) &&
+//         (rightEncoder == prevRight))
+//     {
+//         return 0.0;
+//     }
+
+//     // First call initialization
+//     if (first_pass)
+//     {
+//         prevLeft = leftEncoder;
+//         prevRight = rightEncoder;
+//         first_pass = 0;
+//         return 0.0;
+//     }
+
+//     // Safe signed conversion (IMPORTANT FIX)
+//     int32_t leftDiff  = (int32_t)leftEncoder  - (int32_t)prevLeft;
+//     int32_t rightDiff = (int32_t)rightEncoder - (int32_t)prevRight;
+
+//     // Handle 16-bit wrap-around
+//     if (leftDiff > 32767)  leftDiff -= 65536;
+//     if (leftDiff < -32768) leftDiff += 65536;
+
+//     if (rightDiff > 32767)  rightDiff -= 65536;
+//     if (rightDiff < -32768) rightDiff += 65536;
+
+//     prevLeft = leftEncoder;
+//     prevRight = rightEncoder;
+
+//     double distLeft  = (double)leftDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+//     double distRight = (double)rightDiff * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+
+//     double radians = (distRight - distLeft) / WHEEL_BASE_MM;
+
+//     return radians;
+// }
