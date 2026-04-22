@@ -14,7 +14,7 @@
 
 #include "stm32g4xx_hal.h"
 #include <stddef.h>
-#include <stdint.h>
+
 
 /* ── Globals exported for use by main.c / ISRs ──────────────────────── */
 
@@ -27,6 +27,10 @@ extern volatile float g_left_rpm;
  * @brief Save current PID gains (Kp, Ki, Kd) to emulated EEPROM.
  */
 void save_pid_to_flash(void);
+
+uint8_t oi_spi_process_opcode(uint8_t opcode, uint8_t *tx_packet);
+int oi_transaction_length(uint8_t packet_type);
+//static void build_sensor_packet(sensor_packet_t *pkt, uint8_t type);
 
 /* ── SPI Frame Processing (replaces old UART byte parser) ───────────── */
 
@@ -43,9 +47,8 @@ void save_pid_to_flash(void);
  * @param tx_frame  Pointer to the transmit buffer (loaded for next pass).
  * @param len       Frame length, must be SENSOR_PACKET_SIZE (32).
  */
-void cybot_spi_process_frame(const uint8_t *rx_frame,
-                             uint8_t *tx_frame,
-                             size_t len);
+void cybot_spi_process_frame(const uint8_t *rx_frame, uint8_t *tx_frame,
+                             size_t len, uint8_t opcode);
 
 /* ── Deferred Flash Cleanup ─────────────────────────────────────────── */
 

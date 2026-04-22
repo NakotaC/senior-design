@@ -182,44 +182,6 @@ static void execute_leds(uint8_t led_bits, uint8_t power_color,
 static void build_sensor_packet(sensor_packet_t *pkt, uint8_t type) {
   memset(pkt, 0, sizeof(sensor_packet_t));
 
-  //Default case for all sensors request. Added for redundancy in testing
-  if (type == OI_SENSOR_ALL){
-	  /* Encoder counts — raw timer values */
-	  pkt->left_encoder = (uint16_t)__HAL_TIM_GET_COUNTER(&htim1);
-	  pkt->right_encoder = 65535 - (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
-
-	  /* Velocity (×10 for 0.1 mm/s resolution) */
-	  pkt->target_vel_L = (int16_t)(target_velocity_mms_L * 10.0f);
-	  pkt->actual_vel_L = (int16_t)(actual_velocity_mms_L * 10.0f);
-	  pkt->target_vel_R = (int16_t)(target_velocity_mms_R * 10.0f);
-	  pkt->actual_vel_R = (int16_t)(actual_velocity_mms_R * 10.0f);
-
-	  /* Motor diagnostics */
-	  pkt->pwm_L = (uint16_t)__HAL_TIM_GET_COMPARE(&htim2, TIM_CHANNEL_2);
-	  pkt->pwm_R = (uint16_t)__HAL_TIM_GET_COMPARE(&htim3, TIM_CHANNEL_2);
-	  pkt->integral_L = (int16_t)integral_L;
-	  pkt->integral_R = (int16_t)integral_R;
-
-	  /* Hazard Sensor Values*/
-	  pkt->bump_L = (uint8_t)bump_L;
-	  pkt->bump_R = (uint8_t)bump_R;
-	  pkt->cliff_L = (uint8_t)cliff_L;
-	  pkt->cliff_R = (uint8_t)cliff_R;
-
-	  //TODO Add IMU to packet and add handling
-
-	  pkt->IMU_Distance = (uint16_t) IMU_distance;
-	  pkt->IMU_Angle = (uint16_t) IMU_angle;
-
-	  //TODO Add battery to packet and add handling
-
-	  /* Reset the hazard interrupt pin and re-arm sensors	*/
-	  HAL_GPIO_WritePin(GPIOC, TIVA_INT_Pin, GPIO_PIN_RESET);
-		  bump_L = 0;
-		  bump_R = 0;
-		  return;
-  }
-
   //Proper packet creation allowing for partial packets
   if(type == OI_SENSOR_DISTANCE || type == OI_SENSOR_DISTANCE_HAZARD
       || type == OI_SENSOR_DISTANCE_IMU || type == OI_SENSOR_DISTANCE_MOTOR
@@ -302,6 +264,46 @@ static void build_config_packet(config_packet_t *pkt) {
   pkt->_pad = 0;
 }
 
+uint8_t oi_spi_process_opcode(uint8_t opcode, uint8_t *tx_packet){
+
+	 int length = 0;
+
+	 switch (opcode){
+
+	 case OI_SENSOR_DISTANCE...OI_SENSOR_ALL:
+		length = oi_transaction_length(opcode);
+	 	 build_sensor_packet((sensor_packet_t *)tx_packet, opcode);
+	 	 break;
+
+	 case OI_OPCODE_DRIVE_WHEELS: {
+		 length = 4;
+	    break;
+	  }
+
+	  /* ── Stop (opcode 173) ─────────────────────────────────────────── */
+	  case OI_OPCODE_STOP:
+		  length = 1;
+	    break;
+
+	  /* ── LEDs (opcode 139) ─────────────────────────────────────────── */
+	  case OI_OPCODE_LEDS:
+		  length = 3;
+	    break;
+
+	  /* ── Echo (opcode 169) — latency test ──────────────────────────── */
+	  case OI_OPCODE_ECHO:
+	    /* Echo back the payload byte in tx_frame[0] */
+	    length = 1;
+	    break;
+
+	  default:
+	      length = 0;
+	      break;
+	 }
+	 return length;
+
+}
+
 /* ══════════════════════════════════════════════════════════════════════
  *  SPI Frame Dispatcher
  * ══════════════════════════════════════════════════════════════════════ */
@@ -318,22 +320,21 @@ static void build_config_packet(config_packet_t *pkt) {
  *   [N+1..31] zero padding
  */
 void cybot_spi_process_frame(const uint8_t *rx_frame, uint8_t *tx_frame,
-                             size_t len) {
-  uint8_t opcode = rx_frame[0];
+                             size_t len, uint8_t opcode) {
   memset(tx_frame, 0, len);
 
   switch (opcode) {
 
   /* ── ANY Sensor query (opcode 68-100 currently) ─────────────────────────────────── */
   case OI_SENSOR_DISTANCE...OI_SENSOR_ALL:
-    /*Build sensor packet with the requested sensors*/
-    build_sensor_packet((sensor_packet_t *)tx_frame, opcode);
+//    /*Build sensor packet with the requested sensors*/
+//    build_sensor_packet((sensor_packet_t *)tx_frame, opcode);
     break;
 
   /* ── Drive wheels (opcode 145) ─────────────────────────────────── */
   case OI_OPCODE_DRIVE_WHEELS: {
-    int16_t right = (int16_t)((rx_frame[1] << 8) | rx_frame[2]);
-    int16_t left = (int16_t)((rx_frame[3] << 8) | rx_frame[4]);
+    int16_t right = (int16_t)((rx_frame[0] << 8) | rx_frame[1]);
+    int16_t left = (int16_t)((rx_frame[2] << 8) | rx_frame[3]);
     execute_drive(right, left);
     printf("SPI: DRIVE R=%d L=%d\r\n", right, left);
     break;
@@ -411,6 +412,51 @@ void cybot_spi_process_frame(const uint8_t *rx_frame, uint8_t *tx_frame,
     }
     break;
   }
+}
+
+int oi_transaction_length(uint8_t packet_type){
+    int packet_size = 0;
+    if(packet_type == OI_SENSOR_DISTANCE || packet_type == OI_SENSOR_DISTANCE_HAZARD
+        || packet_type == OI_SENSOR_DISTANCE_IMU || packet_type == OI_SENSOR_DISTANCE_MOTOR
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_ALL
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR){
+        packet_size += DISTANCE_PACKET_SIZE;
+    }
+    if (packet_type == OI_SENSOR_IMU || packet_type == OI_SENSOR_IMU_HAZARD
+        || packet_type == OI_SENSOR_IMU_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR
+        || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR
+        || packet_type == OI_SENSOR_ALL){
+        packet_size += IMU_PACKET_SIZE;
+    }
+    if (packet_type == OI_SENSOR_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD || packet_type == OI_SENSOR_HAZARD_MOTOR
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR
+        || packet_type == OI_SENSOR_DISTANCE_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_ALL){
+        packet_size += HAZARD_PACKET_SIZE;
+    }
+     if (packet_type == OI_SENSOR_MOTOR || packet_type == OI_SENSOR_IMU_MOTOR
+        || packet_type == OI_SENSOR_DISTANCE_MOTOR || packet_type == OI_SENSOR_HAZARD_MOTOR
+        || packet_type == OI_SENSOR_IMU_HAZARD_MOTOR || packet_type == OI_SENSOR_DISTANCE_IMU_MOTOR
+        || packet_type == OI_SENSOR_DISTANCE_HAZARD_MOTOR || packet_type == OI_SENSOR_ALL){
+        packet_size += MOTOR_PACKET_SIZE;
+
+    }
+    if (packet_type == OI_SENSOR_BATTERY || packet_type == OI_SENSOR_ALL){
+        packet_size += BATTERY_PACKET_SIZE;
+    }
+    //Adding 2 extra bytes for the reserved in the ALL_SENSORS packet
+    if (packet_type == OI_SENSOR_ALL){
+    	packet_size += 2;
+    }
+
+    if( packet_size == 0){
+        //Invalid packet type
+        return 0;
+    }
+    return packet_size;
 }
 
 /* ══════════════════════════════════════════════════════════════════════

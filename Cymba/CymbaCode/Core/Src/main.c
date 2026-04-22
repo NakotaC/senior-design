@@ -70,7 +70,12 @@ extern float Kd;
 // SPI2 slave buffers (32-byte frames matching cybot_protocol.h)
 #define SPI_BUF_SIZE  ALL_SENSOR_PACKET_SIZE   /* 32 */
 volatile bool    g_transfer_done = false;
+volatile bool g_opcode_received = false;
+volatile uint8_t transaction_length = 0;
+volatile uint8_t opcode = 0;
 volatile uint8_t spi_rx_buf[SPI_BUF_SIZE];
+volatile uint8_t process_buf[SPI_BUF_SIZE];
+volatile uint8_t process_opcode = 0;
 volatile uint8_t spi_tx_buf[SPI_BUF_SIZE];
 
 volatile uint8_t hazardDetected;
@@ -209,10 +214,10 @@ int main(void)
     // 5. Start Control Loop Timer (TIM6 - 100ms/10Hz)
     HAL_TIM_Base_Start_IT(&htim6);
 
-    // 6. Arm first SPI2 slave transfer (32-byte frames)
+    // 6. Arm first SPI2 slave transfer (1-byte opcode)
     memset((void *)spi_tx_buf, 0, SPI_BUF_SIZE);
     HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t *)spi_tx_buf,
-                               (uint8_t *)spi_rx_buf, SPI_BUF_SIZE);
+                               (uint8_t *)spi_rx_buf, 1);
     printf("SPI2 slave armed, waiting for Pico...\r\n");
 
   /* USER CODE END 2 */
@@ -237,14 +242,10 @@ int main(void)
         g_transfer_done = false;
 
         // Parse command, build response into TX buffer
-        cybot_spi_process_frame((const uint8_t *)spi_rx_buf,
+        cybot_spi_process_frame((const uint8_t *)process_buf,
                                 (uint8_t *)spi_tx_buf,
-                                SPI_BUF_SIZE);
-
-        // Abort any in-progress SPI to clear FIFO/state, then re-arm
-        HAL_SPI_Abort(&hspi2);
-        HAL_SPI_TransmitReceive_IT(&hspi2, (uint8_t *)spi_tx_buf,
-                                   (uint8_t *)spi_rx_buf, SPI_BUF_SIZE);
+                                SPI_BUF_SIZE, process_opcode);
+        opcode = 0;
     }
 
     // Deferred flash erase (safe only when motors idle)
@@ -768,8 +769,38 @@ static void MX_GPIO_Init(void)
 void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi)
 {
     if (hspi->Instance == SPI2) {
-        g_transfer_done = true;
+        // Clear any error flags but DO NOT re-init from ISR
+        if (hspi->ErrorCode != HAL_SPI_ERROR_NONE) {
+            __HAL_SPI_CLEAR_OVRFLAG(hspi);
+            hspi->ErrorCode = HAL_SPI_ERROR_NONE;
+            // Reset state machine and re-arm
+            opcode = 0;
+            HAL_SPI_TransmitReceive_IT(hspi, (uint8_t *)spi_tx_buf,
+                                       (uint8_t *)spi_rx_buf, 1);
+            return;
+        }
+
+        if (opcode == 0) {
+            opcode = spi_rx_buf[0];
+            transaction_length = oi_spi_process_opcode(opcode, (uint8_t *)spi_tx_buf);
+            if (transaction_length == 0) {
+                    // Unknown opcode — reset state and re-arm for next opcode
+                    opcode = 0;
+                    HAL_SPI_TransmitReceive_IT(hspi, (uint8_t *)spi_tx_buf,
+                                               (uint8_t *)spi_rx_buf, 1);
+                    return;
+                }
+            HAL_SPI_TransmitReceive_IT(hspi, (uint8_t *)spi_tx_buf,
+                                       (uint8_t *)spi_rx_buf, transaction_length);
+        } else if (opcode != 0) {
+        	memcpy((void *)process_buf, (void *)spi_rx_buf, transaction_length);
+        	process_opcode = opcode;
+        	g_transfer_done = true;
+        	opcode = 0;
+        	    HAL_SPI_TransmitReceive_IT(hspi, (uint8_t *)spi_tx_buf,
+        	                               (uint8_t *)spi_rx_buf, 1);
     }
+}
 }
 
 // 2. Timer Period Elapsed (PID Loop - TIM6)

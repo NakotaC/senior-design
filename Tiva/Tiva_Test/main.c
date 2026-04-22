@@ -21,21 +21,11 @@ int main(void) {
     uint16_t left_encoder = 0;
     uint16_t right_encoder = 0;
 
-    // uint8_t cliff_left = 0;
-    // uint8_t cliff_right = 0;
-
-    // uint16_t IMU_Distance = 0;
-    // uint16_t IMU_Angle = 0;
-
 oi_packet_t oi_packet = {0};
 
 
 
     while(1) {
-        
-    //      oi_setWheels(100, 100);
-
-    //    simple_delay(10000000);
 
         oi_update(&oi_packet);
         bump_left = oi_packet.bump_L;
