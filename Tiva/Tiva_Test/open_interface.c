@@ -47,7 +47,7 @@ void oi_update(oi_packet_t *packet){
     
     simple_delay(1000); 
 
-   spi_cs_select();
+    spi_cs_select();
     spi_receive_bytes(rx_buf, ALL_SENSOR_PACKET_SIZE);
     spi_cs_deselect();     // select high
 
@@ -311,18 +311,25 @@ double oi_distance_encoder(oi_packet_t *self)
         return 0.0;
     }
 
-    // get distance moved in mm for the left and right wheel
-    // equation: ticks * (1/508.8)*72pi
-    // update the previous values to be correct
-    int16_t leftEncoderDiff  = (int16_t)((uint16_t)self->left_encoder - (uint16_t)prevLeft);
-    int16_t rightEncoderDiff = -((int16_t)((uint16_t)self->right_encoder - (uint16_t)prevRight));
-    double distLeft = (leftEncoderDiff) * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
-    double distRight = (rightEncoderDiff) * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
-    prevLeft = self->left_encoder;
+    const int32_t max_count = 65536;
+    const int32_t threshold = max_count / 2;  // 32768
+
+    int32_t leftEncoderDiff  = (int32_t)self->left_encoder  - (int32_t)prevLeft;
+    int32_t rightEncoderDiff = (int32_t)self->right_encoder - (int32_t)prevRight;
+
+    if (leftEncoderDiff  < -threshold) leftEncoderDiff  += max_count;
+    if (leftEncoderDiff  >  threshold) leftEncoderDiff  -= max_count;
+
+    if (rightEncoderDiff < -threshold) rightEncoderDiff += max_count;
+    if (rightEncoderDiff >  threshold) rightEncoderDiff -= max_count;
+
+    prevLeft  = self->left_encoder;
     prevRight = self->right_encoder;
 
-    // Total distance is average of both wheels' distance
-    return (distLeft + distRight) / 2.00;
+    double distLeft  =  (double)leftEncoderDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    double distRight = -(double)rightEncoderDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+
+    return (distLeft + distRight) / 2.0;
 }
 
 

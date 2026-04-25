@@ -35,25 +35,30 @@ oi_packet_t oi_packet = {0};
 
         left_encoder = oi_packet.left_encoder;
         right_encoder = oi_packet.right_encoder;
-         oi_distance_encoder(&oi_packet);
-
+        oi_distance_encoder(&oi_packet);
          
         double distance = 0;
+        double neg = 0;
 
-        // start turning left (left backward, right forward)
-        oi_setWheels(100, 100);
 
-        while (distance < 1000)
-        {
-            oi_update(&oi_packet);
-            bump_left = oi_packet.bump_L;
-            bump_right = oi_packet.bump_R;
+    
+    oi_update(&oi_packet);
+    oi_distance_encoder(&oi_packet); 
 
-            distance += oi_distance_encoder(&oi_packet);
-        }
+    oi_setWheels(100, 100);
 
-        oi_setWheels(0, 0);
-        simple_delay(10000000);
+    while (distance < 1000) {
+        uart_sendStr("Distance: ");
+        uart_sendInt((int)distance);
+        uart_sendStr(" mm\n");
+        oi_update(&oi_packet);
+        bump_left  = oi_packet.bump_L;
+        bump_right = oi_packet.bump_R;
+        distance  += oi_distance_encoder(&oi_packet);
+    }
+
+    oi_setWheels(0, 0);
+    simple_delay(10000000);
 
     }
 }

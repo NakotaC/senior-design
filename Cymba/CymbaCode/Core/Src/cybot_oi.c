@@ -456,11 +456,6 @@ int oi_transaction_length(uint8_t packet_type){
     if (packet_type == OI_SENSOR_ALL){
     	packet_size += 2;
     }
-
-    if( packet_size == 0){
-        //Invalid packet type
-        return 0;
-    }
     return packet_size;
 }
 
