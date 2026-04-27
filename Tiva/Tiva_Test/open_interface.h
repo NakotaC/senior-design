@@ -163,14 +163,14 @@ void simple_delay(uint32_t count);
 
 
 //Calculates the distance using the encoder counts
-double oi_distance_encoder(oi_packet_t *self);
+double oi_distance_encoder(oi_packet_t *self, int reset);
 
-double oi_radians_encoder(oi_packet_t *packet);
+double oi_radians_encoder(oi_packet_t *packet, int reset);
 
 /*Calculates the angle based on the encoder counts.
 * Follows Right Hand Rule (positive in Counter-Clockwise direction)
 */
-double oi_degrees_encoder(oi_packet_t *packet);
+double oi_degrees_encoder(oi_packet_t *packet, int reset);
 
 
 #endif /* OPEN_INTERFACE_H_ */

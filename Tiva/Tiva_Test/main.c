@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include "open_interface.h"
 #include "uart.h"
+#include "movement.h"
 #include "inc/hw_memmap.h"
 #include "driverlib/debug.h"
 #include "driverlib/gpio.h"
@@ -14,8 +15,7 @@ int main(void){
     oi_init();
     uart_init();
     timer_init();
-    simple_delay(10000);
-    oi_setWheels(0, 0);
+    simple_delay(5000000);
 
     uint8_t bump_left = 0;
     uint8_t bump_right = 0;
@@ -28,37 +28,28 @@ oi_packet_t oi_packet = {0};
 
 
     while(1) {
-
+        oi_setWheels(100, 100);
+        simple_delay(1000);
         oi_update(&oi_packet);
-        bump_left = oi_packet.bump_L;
-        bump_right = oi_packet.bump_R;
+        simple_delay(1000);
+        uart_sendStr("BUMP: ");
+        uart_sendInt((int)oi_packet.bump_L);
+        uart_sendStr("\n");
 
-        left_encoder = oi_packet.left_encoder;
-        right_encoder = oi_packet.right_encoder;
-        oi_distance_encoder(&oi_packet);
-         
-        double distance = 0;
-        double neg = 0;
+        if(oi_packet.bump_L){
+            move_backward(&oi_packet, 500, 150);
+            simple_delay(5000000);
+            turn_right(&oi_packet, 90.0, 100);
+            simple_delay(5000000);
+        }
 
+    //Square 
+    // simple_delay(1000000);
+    // move_forward(&oi_packet, 1000, 150);
+    // simple_delay(5000000);
+    // turn_right(&oi_packet, 90.0, 100);
 
-    
-    oi_update(&oi_packet);
-    oi_distance_encoder(&oi_packet); 
-
-    oi_setWheels(100, 100);
-
-    while (distance < 1000) {
-        uart_sendStr("Distance: ");
-        uart_sendInt((int)distance);
-        uart_sendStr(" mm\n");
-        oi_update(&oi_packet);
-        bump_left  = oi_packet.bump_L;
-        bump_right = oi_packet.bump_R;
-        distance  += oi_distance_encoder(&oi_packet);
-    }
-
-    oi_setWheels(0, 0);
-    simple_delay(10000000);
+    //bump backup 
 
     }
 }

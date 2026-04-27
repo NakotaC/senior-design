@@ -18,8 +18,7 @@
 volatile bool g_spi_data_ready = false;
 volatile uint8_t g_spi_rx_byte = 0;
 uint8_t hazardDetected = 0;
-static int prevLeft = 0;
-static int prevRight = 0;
+
 
 /* ══════════════════════════════════════════════════════════════════════
  *  Physical Constants
@@ -299,9 +298,20 @@ void simple_delay(uint32_t count) {
  * @param self oi sensor
  * @return double average distance travled by each wheel since last call to oi_update()
  */
-double oi_distance_encoder(oi_packet_t *self)
+double oi_distance_encoder(oi_packet_t *self, int reset)
 {
     static int first_pass = 1;
+    static uint16_t prevLeft = 0;
+    static uint16_t prevRight = 0;
+
+    if (reset)
+    {
+        first_pass = 1;
+        prevLeft = 0;
+        prevRight = 0;
+        return 0.0;
+    }
+
 
     if (first_pass)
     {
@@ -328,23 +338,25 @@ double oi_distance_encoder(oi_packet_t *self)
 
     double distLeft  =  (double)leftEncoderDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
     double distRight = -(double)rightEncoderDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
-
+    
     return (distLeft + distRight) / 2.0;
 }
 
 
-double oi_radians_encoder(oi_packet_t *packet)
+double oi_radians_encoder(oi_packet_t *packet, int reset)
 {
     static int first_pass = 1;
-    // static uint16_t prevLeft = 0;
-    // static uint16_t prevRight = 0;
+    static uint16_t prevLeft = 0;
+    static uint16_t prevRight = 0;
 
-    // If no movement, return 0
-    if ((packet->left_encoder == prevLeft) &&
-        (packet->right_encoder == prevRight))
+    if (reset)
     {
+        first_pass = 1;
+        prevLeft = 0;
+        prevRight = 0;
         return 0.0;
     }
+
 
     // First call initialization
     if (first_pass)
@@ -355,30 +367,37 @@ double oi_radians_encoder(oi_packet_t *packet)
         return 0.0;
     }
 
-    // Safe signed conversion (IMPORTANT FIX)
-    int32_t leftDiff  = (int32_t)packet->left_encoder  - (int32_t)prevLeft;
-    int32_t rightDiff = (int32_t)packet->right_encoder - (int32_t)prevRight;
+    if ((packet->left_encoder == prevLeft) &&
+        (packet->right_encoder == prevRight))
+    {
+        return 0.0;
+    }
 
-    // Handle 16-bit wrap-around
-    if (leftDiff > 32767)  leftDiff -= 65536;
-    if (leftDiff < -32768) leftDiff += 65536;
 
-    if (rightDiff > 32767)  rightDiff -= 65536;
-    if (rightDiff < -32768) rightDiff += 65536;
+    const int32_t max_count = 65536;
+    const int32_t threshold = max_count / 2;  // 32768
 
-    prevLeft = packet->left_encoder;
+    int32_t leftEncoderDiff  = (int32_t)packet->left_encoder  - (int32_t)prevLeft;
+    int32_t rightEncoderDiff = (int32_t)packet->right_encoder - (int32_t)prevRight;
+
+    if (leftEncoderDiff  < -threshold) leftEncoderDiff  += max_count;
+    if (leftEncoderDiff  >  threshold) leftEncoderDiff  -= max_count;
+
+    if (rightEncoderDiff < -threshold) rightEncoderDiff += max_count;
+    if (rightEncoderDiff >  threshold) rightEncoderDiff -= max_count;
+
+    prevLeft  = packet->left_encoder;
     prevRight = packet->right_encoder;
 
-    double distLeft  = (double)leftDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
-    double distRight = (double)rightDiff * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
-
-    double radians = (distRight - distLeft) / WHEEL_BASE_MM;
+    double distLeft  =  (double)leftEncoderDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    double distRight = -(double)rightEncoderDiff  * (WHEEL_DIAMETER_MM * M_PI / COUNTS_PER_REV);
+    double radians = (distRight-distLeft) / WHEEL_BASE_MM;
 
     return radians;
 }
 
-double oi_degrees_encoder(oi_packet_t *packet)
+double oi_degrees_encoder(oi_packet_t *packet, int reset)
 {
-    return oi_radians_encoder(packet) * 180.00 / M_PI;
+    return oi_radians_encoder(packet, reset) * 180.00 / M_PI;
     
 }
